@@ -1,0 +1,37 @@
+import type { SurveyPayload } from "./survey-types";
+
+export function formatSurveyEmail(payload: SurveyPayload, businessName: string): string {
+  const { primaryDriver, drivers, vehicles } = payload;
+  const lines: string[] = [];
+
+  lines.push(`New lead referred by: ${businessName}`);
+  lines.push(`Submitted: ${new Date().toLocaleString("en-US")}`);
+  lines.push("");
+
+  lines.push("--- Contact ---");
+  lines.push(`Name: ${primaryDriver.firstName} ${primaryDriver.lastName}`);
+  lines.push(`Address: ${primaryDriver.address}`);
+  lines.push(`Email: ${primaryDriver.email}`);
+  lines.push(`Phone: ${primaryDriver.phone}`);
+  lines.push("");
+
+  lines.push("--- Drivers ---");
+  drivers.forEach((d, i) => {
+    const name = i === 0 ? `${primaryDriver.firstName} ${primaryDriver.lastName} (primary)` : d.fullName;
+    lines.push(`Driver ${i + 1}: ${name}`);
+    if (d.relationship) lines.push(`  Relationship: ${d.relationship}`);
+    lines.push(`  Date of birth: ${d.dateOfBirth}`);
+    lines.push(`  License number: ${d.licenseNumber}`);
+    lines.push(`  Years licensed: ${d.yearsLicensed}`);
+  });
+  lines.push("");
+
+  lines.push("--- Vehicles ---");
+  vehicles.forEach((v, i) => {
+    lines.push(`Vehicle ${i + 1}: ${v.year} ${v.make} ${v.model}`);
+    lines.push(`  VIN: ${v.vin}`);
+    lines.push(`  Coverage: ${v.coverage}`);
+  });
+
+  return lines.join("\n");
+}

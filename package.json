@@ -1,5 +1,5 @@
 {
-  "name": "quotescan-tmp",
+  "name": "quotescan",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,10 +11,12 @@
   "dependencies": {
     "next": "16.3.5",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "resend": "^6.28.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@types/google.maps": "^3.66.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
