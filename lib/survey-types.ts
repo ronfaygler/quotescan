@@ -1,6 +1,15 @@
 export const YEARS_LICENSED_OPTIONS = ["1", "2", "3", "4", "5+"] as const;
 export type YearsLicensed = (typeof YEARS_LICENSED_OPTIONS)[number];
 
+export const RELATIONSHIP_OPTIONS = [
+  "Spouse",
+  "Child",
+  "Parent",
+  "Sibling",
+  "Other",
+] as const;
+export type Relationship = (typeof RELATIONSHIP_OPTIONS)[number];
+
 export const COVERAGE_OPTIONS = [
   "Basic",
   "Basic Coverage with Vehicle",

@@ -5,6 +5,7 @@ import AddressField from "./AddressField";
 import { decodeVin } from "@/lib/decode-vin";
 import {
   COVERAGE_OPTIONS,
+  RELATIONSHIP_OPTIONS,
   YEARS_LICENSED_OPTIONS,
   type Driver,
   type PrimaryDriverInfo,
@@ -207,13 +208,48 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   </div>
                   <div>
                     <label className={labelClass}>Relationship</label>
-                    <input
-                      className={inputClass}
-                      required
-                      placeholder="Spouse, child, etc."
-                      value={driver.relationship}
-                      onChange={(e) => updateDriver(i, { relationship: e.target.value })}
-                    />
+                    {(() => {
+                      const standardOptions: readonly string[] = RELATIONSHIP_OPTIONS.slice(
+                        0,
+                        -1
+                      );
+                      const isOther =
+                        driver.relationship !== "" &&
+                        !standardOptions.includes(driver.relationship);
+                      const selectValue = isOther ? "Other" : driver.relationship;
+                      return (
+                        <>
+                          <select
+                            className={inputClass}
+                            required
+                            value={selectValue}
+                            onChange={(e) =>
+                              updateDriver(i, {
+                                relationship: e.target.value === "Other" ? "Other" : e.target.value,
+                              })
+                            }
+                          >
+                            <option value="" disabled>
+                              Select
+                            </option>
+                            {RELATIONSHIP_OPTIONS.map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                          {isOther && (
+                            <input
+                              className={`${inputClass} mt-2`}
+                              required
+                              placeholder="Please specify"
+                              value={driver.relationship === "Other" ? "" : driver.relationship}
+                              onChange={(e) => updateDriver(i, { relationship: e.target.value })}
+                            />
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               )}
