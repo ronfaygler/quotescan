@@ -73,6 +73,30 @@ describe("SurveyForm", () => {
     expect(screen.getByLabelText("Phone")).toHaveValue("(555) 123-4567");
   });
 
+  it("shows a validation message and stays on step 1 when required fields are empty", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(
+      screen.getByText("Please fill in the highlighted fields.")
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Date of birth")).not.toBeInTheDocument();
+  });
+
+  it("clears the validation message once the step is completed successfully", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    await goToStep2(user);
+
+    expect(
+      screen.queryByText("Please fill in the highlighted fields.")
+    ).not.toBeInTheDocument();
+  });
+
   it("moves to step 2 when Next is clicked, and back to step 1 with Back", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);

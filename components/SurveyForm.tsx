@@ -36,7 +36,7 @@ function formatPhone(raw: string): string {
   return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
 
-const inputClass =
+const baseInputClass =
   "w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100";
 const labelClass = "block text-sm font-medium text-zinc-700 mb-1";
 const today = new Date().toISOString().split("T")[0];
@@ -46,6 +46,11 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showValidation, setShowValidation] = useState(false);
+
+  const inputClass = showValidation
+    ? `${baseInputClass} invalid:border-red-400 invalid:ring-2 invalid:ring-red-100`
+    : baseInputClass;
 
   const [primaryDriver, setPrimaryDriver] = useState<PrimaryDriverInfo>({
     firstName: "",
@@ -83,8 +88,16 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     }
   }
 
-  function handleStepSubmit(e: FormEvent) {
+  // The browser only fires "submit" on a valid form — an invalid submission
+  // attempt fires non-bubbling "invalid" events on each bad field instead,
+  // which is what actually drives the validation UI below.
+  function handleInvalid() {
+    setShowValidation(true);
+  }
+
+  function handleStepSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setShowValidation(false);
     if (step < 3) {
       setStep((s) => s + 1);
     } else {
@@ -123,7 +136,13 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   }
 
   return (
-    <form onSubmit={handleStepSubmit}>
+    <form
+      onSubmit={handleStepSubmit}
+      onInvalidCapture={(e) => {
+        e.preventDefault();
+        handleInvalid();
+      }}
+    >
       <div className="mb-6 flex gap-2">
         {[1, 2, 3].map((s) => (
           <div
@@ -434,12 +453,20 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
         </div>
       )}
 
+      {showValidation && (
+        <p className="mt-4 text-sm text-red-600">
+          Please fill in the highlighted fields.
+        </p>
+      )}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
       <div className="mt-8 flex justify-between">
         <button
           type="button"
-          onClick={() => setStep((s) => s - 1)}
+          onClick={() => {
+            setShowValidation(false);
+            setStep((s) => s - 1);
+          }}
           disabled={step === 1}
           className="rounded-md px-4 py-2 text-sm font-medium text-zinc-600 disabled:opacity-0"
         >
