@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import AddressField from "./AddressField";
 import { decodeVin } from "@/lib/decode-vin";
 import {
@@ -37,8 +37,9 @@ function formatPhone(raw: string): string {
 }
 
 const inputClass =
-  "w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-zinc-500 focus:outline-none";
+  "w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100";
 const labelClass = "block text-sm font-medium text-zinc-700 mb-1";
+const today = new Date().toISOString().split("T")[0];
 
 export default function SurveyForm({ businessId }: { businessId: string }) {
   const [step, setStep] = useState(1);
@@ -82,6 +83,15 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     }
   }
 
+  function handleStepSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (step < 3) {
+      setStep((s) => s + 1);
+    } else {
+      handleSubmit();
+    }
+  }
+
   async function handleSubmit() {
     setSubmitting(true);
     setError(null);
@@ -113,13 +123,13 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   }
 
   return (
-    <div>
+    <form onSubmit={handleStepSubmit}>
       <div className="mb-6 flex gap-2">
         {[1, 2, 3].map((s) => (
           <div
             key={s}
             className={`h-1.5 flex-1 rounded-full ${
-              s <= step ? "bg-zinc-900" : "bg-zinc-200"
+              s <= step ? "bg-indigo-600" : "bg-zinc-200"
             }`}
           />
         ))}
@@ -128,8 +138,9 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
       {step === 1 && (
         <div className="space-y-4">
           <div>
-            <label className={labelClass}>First name</label>
+            <label className={labelClass} htmlFor="firstName">First name</label>
             <input
+              id="firstName"
               className={inputClass}
               required
               value={primaryDriver.firstName}
@@ -139,8 +150,9 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
             />
           </div>
           <div>
-            <label className={labelClass}>Last name</label>
+            <label className={labelClass} htmlFor="lastName">Last name</label>
             <input
+              id="lastName"
               className={inputClass}
               required
               value={primaryDriver.lastName}
@@ -150,16 +162,18 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
             />
           </div>
           <div>
-            <label className={labelClass}>Address</label>
+            <label className={labelClass} htmlFor="address">Address</label>
             <AddressField
+              id="address"
               value={primaryDriver.address}
               onChange={(address) => setPrimaryDriver((p) => ({ ...p, address }))}
               required
             />
           </div>
           <div>
-            <label className={labelClass}>Email</label>
+            <label className={labelClass} htmlFor="email">Email</label>
             <input
+              id="email"
               type="email"
               className={inputClass}
               required
@@ -170,8 +184,9 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
             />
           </div>
           <div>
-            <label className={labelClass}>Phone</label>
+            <label className={labelClass} htmlFor="phone">Phone</label>
             <input
+              id="phone"
               type="tel"
               className={inputClass}
               required
@@ -191,15 +206,16 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
             <div key={i} className="rounded-lg border border-zinc-200 p-4 space-y-4">
               <h3 className="font-medium text-zinc-900">
                 {i === 0
-                  ? `${primaryDriver.firstName || "Driver"} ${primaryDriver.lastName} (you)`
+                  ? `${primaryDriver.firstName} ${primaryDriver.lastName} (you)`
                   : `Driver ${i + 1}`}
               </h3>
 
               {i > 0 && (
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className={labelClass}>Full name</label>
+                    <label className={labelClass} htmlFor={`driver-${i}-fullName`}>Full name</label>
                     <input
+                      id={`driver-${i}-fullName`}
                       className={inputClass}
                       required
                       value={driver.fullName}
@@ -207,7 +223,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                     />
                   </div>
                   <div>
-                    <label className={labelClass}>Relationship</label>
+                    <label className={labelClass} htmlFor={`driver-${i}-relationship`}>Relationship</label>
                     {(() => {
                       const standardOptions: readonly string[] = RELATIONSHIP_OPTIONS.slice(
                         0,
@@ -220,6 +236,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                       return (
                         <>
                           <select
+                            id={`driver-${i}-relationship`}
                             className={inputClass}
                             required
                             value={selectValue}
@@ -256,18 +273,21 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className={labelClass}>Date of birth</label>
+                  <label className={labelClass} htmlFor={`driver-${i}-dateOfBirth`}>Date of birth</label>
                   <input
+                    id={`driver-${i}-dateOfBirth`}
                     type="date"
                     className={inputClass}
                     required
+                    max={today}
                     value={driver.dateOfBirth}
                     onChange={(e) => updateDriver(i, { dateOfBirth: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>License number</label>
+                  <label className={labelClass} htmlFor={`driver-${i}-licenseNumber`}>Driver license number</label>
                   <input
+                    id={`driver-${i}-licenseNumber`}
                     className={inputClass}
                     required
                     value={driver.licenseNumber}
@@ -277,8 +297,9 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               </div>
 
               <div>
-                <label className={labelClass}>Years licensed</label>
+                <label className={labelClass} htmlFor={`driver-${i}-yearsLicensed`}>Years licensed</label>
                 <select
+                  id={`driver-${i}-yearsLicensed`}
                   className={inputClass}
                   required
                   value={driver.yearsLicensed}
@@ -314,7 +335,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
           <button
             type="button"
             onClick={() => setDrivers((prev) => [...prev, { ...EMPTY_DRIVER }])}
-            className="w-full rounded-md border border-dashed border-zinc-300 py-2 text-sm text-zinc-600"
+            className="w-full rounded-md border border-dashed border-zinc-300 py-2 text-sm text-zinc-600 hover:border-indigo-400 hover:text-indigo-600"
           >
             + Add driver
           </button>
@@ -327,35 +348,42 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
             <div key={i} className="rounded-lg border border-zinc-200 p-4 space-y-4">
               <h3 className="font-medium text-zinc-900">Vehicle {i + 1}</h3>
               <div>
-                <label className={labelClass}>VIN</label>
+                <label className={labelClass} htmlFor={`vehicle-${i}-vin`}>VIN</label>
                 <input
+                  id={`vehicle-${i}-vin`}
                   className={inputClass}
                   required
                   maxLength={17}
                   value={vehicle.vin}
                   onChange={(e) => handleVinChange(i, e.target.value)}
                 />
+                <p className="mt-1 text-xs text-zinc-500">
+                  Year, make, and model will fill in automatically once you enter the VIN.
+                </p>
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div>
-                  <label className={labelClass}>Year</label>
+                  <label className={labelClass} htmlFor={`vehicle-${i}-year`}>Year</label>
                   <input
+                    id={`vehicle-${i}-year`}
                     className={inputClass}
                     value={vehicle.year}
                     onChange={(e) => updateVehicle(i, { year: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Make</label>
+                  <label className={labelClass} htmlFor={`vehicle-${i}-make`}>Make</label>
                   <input
+                    id={`vehicle-${i}-make`}
                     className={inputClass}
                     value={vehicle.make}
                     onChange={(e) => updateVehicle(i, { make: e.target.value })}
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Model</label>
+                  <label className={labelClass} htmlFor={`vehicle-${i}-model`}>Model</label>
                   <input
+                    id={`vehicle-${i}-model`}
                     className={inputClass}
                     value={vehicle.model}
                     onChange={(e) => updateVehicle(i, { model: e.target.value })}
@@ -363,8 +391,9 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                 </div>
               </div>
               <div>
-                <label className={labelClass}>Coverage</label>
+                <label className={labelClass} htmlFor={`vehicle-${i}-coverage`}>Coverage</label>
                 <select
+                  id={`vehicle-${i}-coverage`}
                   className={inputClass}
                   required
                   value={vehicle.coverage}
@@ -398,7 +427,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
           <button
             type="button"
             onClick={() => setVehicles((prev) => [...prev, { ...EMPTY_VEHICLE }])}
-            className="w-full rounded-md border border-dashed border-zinc-300 py-2 text-sm text-zinc-600"
+            className="w-full rounded-md border border-dashed border-zinc-300 py-2 text-sm text-zinc-600 hover:border-indigo-400 hover:text-indigo-600"
           >
             + Add vehicle
           </button>
@@ -419,23 +448,21 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
 
         {step < 3 ? (
           <button
-            type="button"
-            onClick={() => setStep((s) => s + 1)}
-            className="rounded-md bg-zinc-900 px-6 py-2 text-sm font-medium text-white"
+            type="submit"
+            className="rounded-md bg-indigo-600 px-6 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
             Next
           </button>
         ) : (
           <button
-            type="button"
-            onClick={handleSubmit}
+            type="submit"
             disabled={submitting}
-            className="rounded-md bg-zinc-900 px-6 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="rounded-md bg-indigo-600 px-6 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
           >
             {submitting ? "Submitting..." : "Submit"}
           </button>
         )}
       </div>
-    </div>
+    </form>
   );
 }

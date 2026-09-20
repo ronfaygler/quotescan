@@ -1,0 +1,179 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SurveyPayload } from "@/lib/survey-types";
+
+const sendMock = vi.fn();
+
+vi.mock("resend", () => ({
+  Resend: vi.fn().mockImplementation(function Resend(this: {
+    emails: { send: typeof sendMock };
+  }) {
+    this.emails = { send: sendMock };
+  }),
+}));
+
+const validPayload: SurveyPayload = {
+  businessId: "test-business",
+  primaryDriver: {
+    firstName: "Jane",
+    lastName: "Doe",
+    address: "123 Main St",
+    email: "jane@example.com",
+    phone: "(555) 123-4567",
+  },
+  drivers: [
+    {
+      fullName: "",
+      relationship: "",
+      dateOfBirth: "1990-01-01",
+      licenseNumber: "D123",
+      yearsLicensed: "5+",
+    },
+  ],
+  vehicles: [
+    { vin: "1HGCM82633A004352", year: "2003", make: "HONDA", model: "Accord", coverage: "Basic" },
+  ],
+};
+
+function makeRequest(body: unknown) {
+  return new Request("http://localhost/api/submit-survey", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("POST /api/submit-survey", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    sendMock.mockReset();
+    sendMock.mockResolvedValue({ data: { id: "email_123" }, error: null });
+    process.env.RESEND_API_KEY = "test-api-key";
+    process.env.LEAD_DESTINATION_EMAIL = "dest@example.com";
+    delete process.env.RESEND_FROM_EMAIL;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    vi.restoreAllMocks();
+  });
+
+  it("returns 400 for a payload missing required fields", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest({ businessId: "test-business" }));
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json).toEqual({ error: "Invalid submission" });
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when the body is not an object", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest("just a string"));
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when the body is null", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(null));
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when drivers or vehicles are not arrays", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(
+      makeRequest({ ...validPayload, drivers: "not-an-array" })
+    );
+
+    expect(res.status).toBe(400);
+  });
+
+  it("returns 500 when RESEND_API_KEY is missing", async () => {
+    delete process.env.RESEND_API_KEY;
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(500);
+    const json = await res.json();
+    expect(json).toEqual({ error: "Server not configured" });
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 when LEAD_DESTINATION_EMAIL is missing", async () => {
+    delete process.env.LEAD_DESTINATION_EMAIL;
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(500);
+  });
+
+  it("sends an email with the resolved business name for a known business", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toEqual({ ok: true });
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    const call = sendMock.mock.calls[0][0];
+    expect(call.to).toBe("dest@example.com");
+    expect(call.subject).toBe("New lead from Test Business");
+    expect(call.text).toContain("New lead referred by: Test Business");
+  });
+
+  it("falls back to the raw businessId in the subject when the business is unknown", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(
+      makeRequest({ ...validPayload, businessId: "unknown-slug" })
+    );
+
+    expect(res.status).toBe(200);
+    const call = sendMock.mock.calls[0][0];
+    expect(call.subject).toBe("New lead from unknown-slug");
+  });
+
+  it("uses the default from-address when RESEND_FROM_EMAIL is not set", async () => {
+    const { POST } = await import("./route");
+
+    await POST(makeRequest(validPayload));
+
+    const call = sendMock.mock.calls[0][0];
+    expect(call.from).toBe("QuoteScan <onboarding@resend.dev>");
+  });
+
+  it("uses RESEND_FROM_EMAIL when it is set", async () => {
+    process.env.RESEND_FROM_EMAIL = "Custom <custom@example.com>";
+    const { POST } = await import("./route");
+
+    await POST(makeRequest(validPayload));
+
+    const call = sendMock.mock.calls[0][0];
+    expect(call.from).toBe("Custom <custom@example.com>");
+  });
+
+  it("returns 502 when Resend returns an error", async () => {
+    sendMock.mockResolvedValue({
+      data: null,
+      error: { name: "validation_error", message: "bad request" },
+    });
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(502);
+    const json = await res.json();
+    expect(json).toEqual({ error: "Failed to send email" });
+  });
+});
