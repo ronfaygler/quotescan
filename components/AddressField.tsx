@@ -37,7 +37,8 @@ export default function AddressField({ value, onChange, required, id }: AddressF
     if (!GOOGLE_PLACES_API_KEY || !containerRef.current) return;
 
     let element: google.maps.places.PlaceAutocompleteElement | undefined;
-    let listener: ((e: Event) => void) | undefined;
+    let selectListener: ((e: Event) => void) | undefined;
+    let inputListener: (() => void) | undefined;
     let cancelled = false;
 
     ensureGoogleMapsBootstrap();
@@ -51,9 +52,13 @@ export default function AddressField({ value, onChange, required, id }: AddressF
       if (id) element.id = id;
       element.style.width = "100%";
       element.noInputIcon = true;
+      // The widget is recreated on every mount (e.g. navigating back to this
+      // step), so it must be seeded with whatever was already saved.
+      element.value = value;
       containerRef.current.appendChild(element);
 
-      listener = async (e: Event) => {
+      // Selecting a suggestion gives the nicely formatted address...
+      selectListener = async (e: Event) => {
         const { placePrediction } = e as unknown as {
           placePrediction: google.maps.places.PlacePrediction;
         };
@@ -61,12 +66,24 @@ export default function AddressField({ value, onChange, required, id }: AddressF
         await place.fetchFields({ fields: ["formattedAddress"] });
         if (place.formattedAddress) onChange(place.formattedAddress);
       };
-      element.addEventListener("gmp-select", listener);
+      element.addEventListener("gmp-select", selectListener);
+
+      // ...but plain typing (without picking a suggestion) must still be
+      // saved, otherwise the address is silently lost on submit. Empty
+      // "input" events are ignored: the widget fires one on blur when no
+      // suggestion was confirmed, which would otherwise wipe out whatever
+      // was already saved right as the user moves on (e.g. clicking Next).
+      inputListener = () => {
+        const typed = element!.value;
+        if (typed) onChange(typed);
+      };
+      element.addEventListener("input", inputListener);
     });
 
     return () => {
       cancelled = true;
-      if (element && listener) element.removeEventListener("gmp-select", listener);
+      if (element && selectListener) element.removeEventListener("gmp-select", selectListener);
+      if (element && inputListener) element.removeEventListener("input", inputListener);
       element?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -84,7 +101,7 @@ export default function AddressField({ value, onChange, required, id }: AddressF
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder="Street address, city, state, ZIP"
-      className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-zinc-500 focus:outline-none"
+      className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
     />
   );
 }

@@ -1,5 +1,14 @@
-export const YEARS_LICENSED_OPTIONS = ["1", "2", "3", "4", "5+"] as const;
+export const YEARS_LICENSED_OPTIONS = ["<1", "1", "2", "3", "4", "5+"] as const;
 export type YearsLicensed = (typeof YEARS_LICENSED_OPTIONS)[number];
+
+export const YEARS_LICENSED_LABELS: Record<YearsLicensed, string> = {
+  "<1": "Less than 1",
+  "1": "1",
+  "2": "2",
+  "3": "3",
+  "4": "4",
+  "5+": "5+",
+};
 
 export const RELATIONSHIP_OPTIONS = [
   "Spouse",

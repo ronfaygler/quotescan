@@ -29,7 +29,7 @@ export function formatSurveyEmail(payload: SurveyPayload, businessName: string):
   lines.push("--- Vehicles ---");
   vehicles.forEach((v, i) => {
     lines.push(`Vehicle ${i + 1}: ${v.year} ${v.make} ${v.model}`);
-    lines.push(`  VIN: ${v.vin}`);
+    if (v.vin) lines.push(`  VIN: ${v.vin}`);
     lines.push(`  Coverage: ${v.coverage}`);
   });
 

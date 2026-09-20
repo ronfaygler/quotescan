@@ -8,6 +8,28 @@ vi.mock("@/lib/decode-vin", () => ({
   decodeVin: vi.fn(),
 }));
 
+// Mirrors the real production AddressField (the Google Places widget branch,
+// which has no native `required` support) rather than its plain-input
+// fallback, so SurveyForm's own manual address check is what's under test.
+vi.mock("./AddressField", () => ({
+  default: ({
+    id,
+    value,
+    onChange,
+  }: {
+    id?: string;
+    value: string;
+    onChange: (v: string) => void;
+  }) => (
+    <input
+      id={id}
+      placeholder="Street address, city, state, ZIP"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
+  ),
+}));
+
 const decodeVinMock = vi.mocked(decodeVin);
 
 async function fillStep1(user: ReturnType<typeof userEvent.setup>) {
@@ -28,12 +50,28 @@ async function goToStep2(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Next" }));
 }
 
+async function fillDateOfBirth(
+  user: ReturnType<typeof userEvent.setup>,
+  { month = "01", day = "01", year = "1990" } = {}
+) {
+  await user.selectOptions(screen.getByLabelText("Month"), month);
+  await user.selectOptions(screen.getByLabelText("Day"), day);
+  await user.selectOptions(screen.getByLabelText("Year"), year);
+}
+
 async function goToStep3(user: ReturnType<typeof userEvent.setup>) {
   await goToStep2(user);
   await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
-  await user.type(screen.getByLabelText("Date of birth"), "1990-01-01");
+  await fillDateOfBirth(user);
   await user.type(screen.getByLabelText("Driver license number"), "D123");
   await user.click(screen.getByRole("button", { name: "Next" }));
+}
+
+async function fillVehicle(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText("Year"), "2020");
+  await user.type(screen.getByLabelText("Make"), "Honda");
+  await user.type(screen.getByLabelText("Model"), "Accord");
+  await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
 }
 
 describe("SurveyForm", () => {
@@ -73,16 +111,57 @@ describe("SurveyForm", () => {
     expect(screen.getByLabelText("Phone")).toHaveValue("(555) 123-4567");
   });
 
-  it("shows a validation message and stays on step 1 when required fields are empty", async () => {
+  it("shows the specific problem for only the first invalid field", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
 
     await user.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(
-      screen.getByText("Please fill in the highlighted fields.")
-    ).toBeInTheDocument();
+    expect(screen.getByText("First name is required.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Date of birth")).not.toBeInTheDocument();
+  });
+
+  it("updates the message to the next problem field once the first is fixed", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByText("First name is required.")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("First name"), "Jane");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Last name is required.")).toBeInTheDocument();
+  });
+
+  it("blocks progression and shows a message when the address is left empty", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await user.type(screen.getByLabelText("First name"), "Jane");
+    await user.type(screen.getByLabelText("Last name"), "Doe");
+    await user.type(screen.getByLabelText("Email"), "jane@example.com");
+    await user.type(screen.getByLabelText("Phone"), "5551234567");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Address is required.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Date of birth")).not.toBeInTheDocument();
+  });
+
+  it("rejects an incomplete phone number", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await user.type(screen.getByLabelText("First name"), "Jane");
+    await user.type(screen.getByLabelText("Last name"), "Doe");
+    await user.type(
+      screen.getByPlaceholderText(/street address/i),
+      "123 Main St"
+    );
+    await user.type(screen.getByLabelText("Email"), "jane@example.com");
+    await user.type(screen.getByLabelText("Phone"), "555");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Enter a valid phone.")).toBeInTheDocument();
   });
 
   it("clears the validation message once the step is completed successfully", async () => {
@@ -92,9 +171,7 @@ describe("SurveyForm", () => {
 
     await goToStep2(user);
 
-    expect(
-      screen.queryByText("Please fill in the highlighted fields.")
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/is required\./)).not.toBeInTheDocument();
   });
 
   it("moves to step 2 when Next is clicked, and back to step 1 with Back", async () => {
@@ -115,6 +192,16 @@ describe("SurveyForm", () => {
     await goToStep2(user);
 
     expect(screen.getByText("Jane Doe (you)")).toBeInTheDocument();
+  });
+
+  it("offers a 'less than 1' years-licensed option", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "<1");
+
+    expect(screen.getByLabelText("Years licensed")).toHaveValue("<1");
   });
 
   it("adds and removes an additional driver on step 2", async () => {
@@ -185,7 +272,7 @@ describe("SurveyForm", () => {
 
     await goToStep3(user);
 
-    expect(screen.getByLabelText("VIN")).toBeInTheDocument();
+    expect(screen.getByLabelText("VIN (optional)")).toBeInTheDocument();
     expect(screen.getByLabelText("Coverage")).toBeInTheDocument();
   });
 
@@ -194,9 +281,9 @@ describe("SurveyForm", () => {
     render(<SurveyForm businessId="test-business" />);
     await goToStep3(user);
 
-    await user.type(screen.getByLabelText("VIN"), "1hgcm82633a00435");
+    await user.type(screen.getByLabelText("VIN (optional)"), "1hgcm82633a00435");
 
-    expect(screen.getByLabelText("VIN")).toHaveValue("1HGCM82633A00435");
+    expect(screen.getByLabelText("VIN (optional)")).toHaveValue("1HGCM82633A00435");
   });
 
   it("decodes the VIN and fills year/make/model once 17 characters are entered", async () => {
@@ -209,7 +296,7 @@ describe("SurveyForm", () => {
     render(<SurveyForm businessId="test-business" />);
     await goToStep3(user);
 
-    await user.type(screen.getByLabelText("VIN"), "1hgcm82633a004352");
+    await user.type(screen.getByLabelText("VIN (optional)"), "1hgcm82633a004352");
 
     expect(decodeVinMock).toHaveBeenCalledWith("1HGCM82633A004352");
     await waitFor(() =>
@@ -225,7 +312,7 @@ describe("SurveyForm", () => {
     render(<SurveyForm businessId="test-business" />);
     await goToStep3(user);
 
-    await user.type(screen.getByLabelText("VIN"), "1hgcm82633a004352");
+    await user.type(screen.getByLabelText("VIN (optional)"), "1hgcm82633a004352");
 
     await waitFor(() => expect(decodeVinMock).toHaveBeenCalled());
     expect(screen.getByLabelText("Year")).toHaveValue("");
@@ -271,18 +358,48 @@ describe("SurveyForm", () => {
     expect(makeInputs[1]).toHaveValue("Toyota");
   });
 
+  it("blocks submission and reports the problem when make is left empty", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep3(user);
+    await user.type(screen.getByLabelText("Year"), "2020");
+    await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
+
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(screen.getByText("Make is required.")).toBeInTheDocument();
+    expect(screen.queryByText("Thank you!")).not.toBeInTheDocument();
+  });
+
+  it("submits successfully without a VIN, as long as year/make/model are filled", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep3(user);
+    await fillVehicle(user);
+
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Thank you!")).toBeInTheDocument()
+    );
+    const body = JSON.parse(
+      (fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body
+    );
+    expect(body.vehicles[0].vin).toBe("");
+  });
+
   it("submits the full payload and shows a thank-you message on success", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
 
     await goToStep2(user);
     await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
-    await user.type(screen.getByLabelText("Date of birth"), "1990-01-01");
+    await fillDateOfBirth(user);
     await user.type(screen.getByLabelText("Driver license number"), "D123");
     await user.click(screen.getByRole("button", { name: "Next" }));
 
-    await user.type(screen.getByLabelText("VIN"), "1HGCM82633A004352");
-    await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
+    await user.type(screen.getByLabelText("VIN (optional)"), "1HGCM82633A004352");
+    await fillVehicle(user);
 
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
@@ -306,40 +423,82 @@ describe("SurveyForm", () => {
     expect(body.vehicles[0].vin).toBe("1HGCM82633A004352");
   });
 
-  it("shows an error message when submission fails", async () => {
+  it("shows the server's specific error message when submission fails", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ ok: false, json: async () => ({}) })
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        json: async () => ({ error: "Failed to send email" }),
+      })
     );
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
     await goToStep3(user);
-    await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
-    await user.type(screen.getByLabelText("VIN"), "1HGCM82633A004352");
+    await fillVehicle(user);
 
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     await waitFor(() =>
-      expect(
-        screen.getByText("Something went wrong. Please try again.")
-      ).toBeInTheDocument()
+      expect(screen.getByText("Failed to send email")).toBeInTheDocument()
     );
     expect(screen.queryByText("Thank you!")).not.toBeInTheDocument();
   });
 
-  it("shows an error message when the network request throws", async () => {
+  it("falls back to a status-based message when the server gives no error text", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) })
+    );
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep3(user);
+    await fillVehicle(user);
+
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Submission failed (500).")).toBeInTheDocument()
+    );
+  });
+
+  it("falls back to a status-based message when the error response isn't valid JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 502,
+        json: async () => {
+          throw new Error("not json");
+        },
+      })
+    );
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep3(user);
+    await fillVehicle(user);
+
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Submission failed (502).")).toBeInTheDocument()
+    );
+  });
+
+  it("shows a network error message when the request throws", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network")));
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
     await goToStep3(user);
-    await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
-    await user.type(screen.getByLabelText("VIN"), "1HGCM82633A004352");
+    await fillVehicle(user);
 
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
     await waitFor(() =>
       expect(
-        screen.getByText("Something went wrong. Please try again.")
+        screen.getByText(
+          "Network error. Please check your connection and try again."
+        )
       ).toBeInTheDocument()
     );
   });
@@ -357,8 +516,7 @@ describe("SurveyForm", () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
     await goToStep3(user);
-    await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
-    await user.type(screen.getByLabelText("VIN"), "1HGCM82633A004352");
+    await fillVehicle(user);
 
     await user.click(screen.getByRole("button", { name: "Submit" }));
 

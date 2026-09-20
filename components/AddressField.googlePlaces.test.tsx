@@ -4,6 +4,7 @@ import { render } from "@testing-library/react";
 interface FakeElement extends HTMLDivElement {
   options?: unknown;
   noInputIcon?: boolean;
+  value?: string;
 }
 
 describe("AddressField with Google Places configured", () => {
@@ -52,6 +53,17 @@ describe("AddressField with Google Places configured", () => {
     expect(importLibraryMock).toHaveBeenCalledWith("places");
     expect(instances[0].options).toEqual({ includedRegionCodes: ["us"] });
     expect(instances[0].noInputIcon).toBe(true);
+  });
+
+  it("seeds the widget with an already-saved address (e.g. after navigating back)", async () => {
+    const { default: AddressField } = await import("./AddressField");
+    render(<AddressField value="123 Main St, Springfield, IL" onChange={() => {}} />);
+
+    await vi.waitFor(() => {
+      expect(instances).toHaveLength(1);
+    });
+
+    expect(instances[0].value).toBe("123 Main St, Springfield, IL");
   });
 
   it("sets the element's id when an id prop is provided", async () => {
@@ -107,6 +119,36 @@ describe("AddressField with Google Places configured", () => {
     instances[0].dispatchEvent(event);
 
     await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("saves manually typed text even if no suggestion is selected", async () => {
+    const { default: AddressField } = await import("./AddressField");
+    const onChange = vi.fn();
+    render(<AddressField value="" onChange={onChange} />);
+
+    await vi.waitFor(() => {
+      expect(instances).toHaveLength(1);
+    });
+
+    instances[0].value = "123 Typed St";
+    instances[0].dispatchEvent(new Event("input"));
+
+    expect(onChange).toHaveBeenCalledWith("123 Typed St");
+  });
+
+  it("ignores an empty 'input' event so a blur-clear doesn't erase a saved address", async () => {
+    const { default: AddressField } = await import("./AddressField");
+    const onChange = vi.fn();
+    render(<AddressField value="" onChange={onChange} />);
+
+    await vi.waitFor(() => {
+      expect(instances).toHaveLength(1);
+    });
+
+    instances[0].value = "";
+    instances[0].dispatchEvent(new Event("input"));
+
     expect(onChange).not.toHaveBeenCalled();
   });
 

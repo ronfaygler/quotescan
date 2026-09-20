@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import AddressField from "./AddressField";
+import DateOfBirthSelect from "./DateOfBirthSelect";
 import { decodeVin } from "@/lib/decode-vin";
 import {
   COVERAGE_OPTIONS,
   RELATIONSHIP_OPTIONS,
+  YEARS_LICENSED_LABELS,
   YEARS_LICENSED_OPTIONS,
   type Driver,
   type PrimaryDriverInfo,
@@ -36,10 +38,26 @@ function formatPhone(raw: string): string {
   return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
 
+const PHONE_PATTERN = "\\(\\d{3}\\) \\d{3}-\\d{4}";
+
 const baseInputClass =
   "w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100";
 const labelClass = "block text-sm font-medium text-zinc-700 mb-1";
-const today = new Date().toISOString().split("T")[0];
+const removeButtonClass =
+  "rounded-md border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50";
+
+function fieldLabel(target: HTMLElement): string {
+  return document.querySelector(`label[for="${target.id}"]`)!.textContent!.trim();
+}
+
+function friendlyMessage(target: HTMLInputElement | HTMLSelectElement): string {
+  const label = fieldLabel(target);
+  return target.validity.valueMissing
+    ? `${label} is required.`
+    : `Enter a valid ${label.toLowerCase()}.`;
+}
+
+class SubmitError extends Error {}
 
 export default function SurveyForm({ businessId }: { businessId: string }) {
   const [step, setStep] = useState(1);
@@ -47,6 +65,8 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showValidation, setShowValidation] = useState(false);
+  const [invalidMessage, setInvalidMessage] = useState<string | null>(null);
+  const firstInvalidIdRef = useRef<string | null>(null);
 
   const inputClass = showValidation
     ? `${baseInputClass} invalid:border-red-400 invalid:ring-2 invalid:ring-red-100`
@@ -88,16 +108,40 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     }
   }
 
+  // Resets which field is treated as "first invalid" right before the
+  // browser runs its validation pass for this submit attempt.
+  function resetInvalidTracking() {
+    firstInvalidIdRef.current = null;
+  }
+
   // The browser only fires "submit" on a valid form — an invalid submission
   // attempt fires non-bubbling "invalid" events on each bad field instead,
-  // which is what actually drives the validation UI below.
-  function handleInvalid() {
+  // which is what actually drives the validation UI below. All of a single
+  // pass's "invalid" events fire synchronously before this runs again, so
+  // only the first one (in DOM order) ends up setting the message.
+  function handleInvalid(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
     setShowValidation(true);
+    const target = e.target as HTMLInputElement | HTMLSelectElement;
+    if (!firstInvalidIdRef.current) {
+      firstInvalidIdRef.current = target.id;
+      setInvalidMessage(friendlyMessage(target));
+    }
   }
 
   function handleStepSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+
+    // AddressField's Google Places widget doesn't participate in native
+    // HTML5 validation, so it's checked separately here.
+    if (step === 1 && !primaryDriver.address.trim()) {
+      setShowValidation(true);
+      setInvalidMessage("Address is required.");
+      return;
+    }
+
     setShowValidation(false);
+    setInvalidMessage(null);
     if (step < 3) {
       setStep((s) => s + 1);
     } else {
@@ -115,10 +159,20 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error("Submission failed");
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new SubmitError(
+          (data && typeof data.error === "string" && data.error) ||
+            `Submission failed (${res.status}).`
+        );
+      }
       setSubmitted(true);
-    } catch {
-      setError("Something went wrong. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof SubmitError
+          ? err.message
+          : "Network error. Please check your connection and try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -136,13 +190,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   }
 
   return (
-    <form
-      onSubmit={handleStepSubmit}
-      onInvalidCapture={(e) => {
-        e.preventDefault();
-        handleInvalid();
-      }}
-    >
+    <form onSubmit={handleStepSubmit} onInvalidCapture={handleInvalid}>
       <div className="mb-6 flex gap-2">
         {[1, 2, 3].map((s) => (
           <div
@@ -209,6 +257,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               type="tel"
               className={inputClass}
               required
+              pattern={PHONE_PATTERN}
               placeholder="(555) 123-4567"
               value={primaryDriver.phone}
               onChange={(e) =>
@@ -292,15 +341,14 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className={labelClass} htmlFor={`driver-${i}-dateOfBirth`}>Date of birth</label>
-                  <input
+                  <label className={labelClass} htmlFor={`driver-${i}-dateOfBirth-month`}>
+                    Date of birth
+                  </label>
+                  <DateOfBirthSelect
                     id={`driver-${i}-dateOfBirth`}
-                    type="date"
                     className={inputClass}
-                    required
-                    max={today}
                     value={driver.dateOfBirth}
-                    onChange={(e) => updateDriver(i, { dateOfBirth: e.target.value })}
+                    onChange={(dateOfBirth) => updateDriver(i, { dateOfBirth })}
                   />
                 </div>
                 <div>
@@ -333,7 +381,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   </option>
                   {YEARS_LICENSED_OPTIONS.map((y) => (
                     <option key={y} value={y}>
-                      {y}
+                      {YEARS_LICENSED_LABELS[y]}
                     </option>
                   ))}
                 </select>
@@ -343,7 +391,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                 <button
                   type="button"
                   onClick={() => setDrivers((prev) => prev.filter((_, idx) => idx !== i))}
-                  className="text-sm text-red-600"
+                  className={removeButtonClass}
                 >
                   Remove driver
                 </button>
@@ -367,11 +415,12 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
             <div key={i} className="rounded-lg border border-zinc-200 p-4 space-y-4">
               <h3 className="font-medium text-zinc-900">Vehicle {i + 1}</h3>
               <div>
-                <label className={labelClass} htmlFor={`vehicle-${i}-vin`}>VIN</label>
+                <label className={labelClass} htmlFor={`vehicle-${i}-vin`}>
+                  VIN <span className="font-normal text-zinc-400">(optional)</span>
+                </label>
                 <input
                   id={`vehicle-${i}-vin`}
                   className={inputClass}
-                  required
                   maxLength={17}
                   value={vehicle.vin}
                   onChange={(e) => handleVinChange(i, e.target.value)}
@@ -386,6 +435,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   <input
                     id={`vehicle-${i}-year`}
                     className={inputClass}
+                    required
                     value={vehicle.year}
                     onChange={(e) => updateVehicle(i, { year: e.target.value })}
                   />
@@ -395,6 +445,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   <input
                     id={`vehicle-${i}-make`}
                     className={inputClass}
+                    required
                     value={vehicle.make}
                     onChange={(e) => updateVehicle(i, { make: e.target.value })}
                   />
@@ -404,6 +455,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   <input
                     id={`vehicle-${i}-model`}
                     className={inputClass}
+                    required
                     value={vehicle.model}
                     onChange={(e) => updateVehicle(i, { model: e.target.value })}
                   />
@@ -435,7 +487,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                 <button
                   type="button"
                   onClick={() => setVehicles((prev) => prev.filter((_, idx) => idx !== i))}
-                  className="text-sm text-red-600"
+                  className={removeButtonClass}
                 >
                   Remove vehicle
                 </button>
@@ -453,10 +505,8 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
         </div>
       )}
 
-      {showValidation && (
-        <p className="mt-4 text-sm text-red-600">
-          Please fill in the highlighted fields.
-        </p>
+      {invalidMessage && (
+        <p className="mt-4 text-sm text-red-600">{invalidMessage}</p>
       )}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
 
@@ -465,6 +515,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
           type="button"
           onClick={() => {
             setShowValidation(false);
+            setInvalidMessage(null);
             setStep((s) => s - 1);
           }}
           disabled={step === 1}
@@ -476,6 +527,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
         {step < 3 ? (
           <button
             type="submit"
+            onClick={resetInvalidTracking}
             className="rounded-md bg-indigo-600 px-6 py-2 text-sm font-medium text-white hover:bg-indigo-700"
           >
             Next
@@ -483,6 +535,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
         ) : (
           <button
             type="submit"
+            onClick={resetInvalidTracking}
             disabled={submitting}
             className="rounded-md bg-indigo-600 px-6 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
           >

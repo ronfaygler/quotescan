@@ -119,6 +119,17 @@ describe("formatSurveyEmail", () => {
     expect(email).toContain("Coverage: High Limits");
   });
 
+  it("omits the VIN line when a vehicle has no VIN", () => {
+    const payload: SurveyPayload = {
+      ...basePayload,
+      vehicles: [{ ...basePayload.vehicles[0], vin: "" }],
+    };
+
+    const email = formatSurveyEmail(payload, "Test Business");
+
+    expect(email).not.toContain("VIN:");
+  });
+
   it("handles multiple drivers and vehicles together", () => {
     const payload: SurveyPayload = {
       ...basePayload,

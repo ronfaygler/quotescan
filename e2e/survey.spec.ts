@@ -39,17 +39,19 @@ test("completes the full 3-step survey and submits successfully", async ({
   await page.getByPlaceholder(/street address/i).fill("123 Main St, Springfield, IL");
   await page.getByLabel("Email").fill("jane@example.com");
   await page.getByLabel("Phone").fill("5551234567");
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
   // Step 2
-  await expect(page.getByLabel("Date of birth")).toBeVisible();
-  await page.getByLabel("Date of birth").fill("1990-01-01");
+  await expect(page.getByLabel("Month")).toBeVisible();
+  await page.getByLabel("Month").selectOption("01");
+  await page.getByLabel("Day").selectOption("01");
+  await page.getByLabel("Year", { exact: true }).selectOption("1990");
   await page.getByLabel("Driver license number").fill("D1234567");
   await page.getByLabel("Years licensed").selectOption("5+");
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
-  // Step 3
-  await page.getByLabel("VIN").fill("1HGCM82633A004352");
+  // Step 3 — VIN is optional; filling it exercises the NHTSA auto-fill
+  await page.getByLabel("VIN (optional)").fill("1HGCM82633A004352");
   await expect(page.getByLabel("Year")).toHaveValue("2003");
   await expect(page.getByLabel("Make")).toHaveValue("HONDA");
   await expect(page.getByLabel("Model")).toHaveValue("Accord");
@@ -65,8 +67,8 @@ test("does not advance past step 1 when required fields are empty", async ({
 }) => {
   await page.goto("/survey/joes-auto-repair");
 
-  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 
-  await expect(page.getByLabel("First name")).toBeVisible();
-  await expect(page.getByLabel("Date of birth")).not.toBeVisible();
+  await expect(page.getByText("First name is required.")).toBeVisible();
+  await expect(page.getByLabel("Month")).not.toBeVisible();
 });
