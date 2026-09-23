@@ -339,28 +339,27 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={labelClass} htmlFor={`driver-${i}-dateOfBirth-month`}>
-                    Date of birth
-                  </label>
-                  <DateOfBirthSelect
-                    id={`driver-${i}-dateOfBirth`}
-                    className={inputClass}
-                    value={driver.dateOfBirth}
-                    onChange={(dateOfBirth) => updateDriver(i, { dateOfBirth })}
-                  />
-                </div>
-                <div>
-                  <label className={labelClass} htmlFor={`driver-${i}-licenseNumber`}>Driver license number</label>
-                  <input
-                    id={`driver-${i}-licenseNumber`}
-                    className={inputClass}
-                    required
-                    value={driver.licenseNumber}
-                    onChange={(e) => updateDriver(i, { licenseNumber: e.target.value })}
-                  />
-                </div>
+              <div>
+                <label className={labelClass} htmlFor={`driver-${i}-dateOfBirth-month`}>
+                  Date of birth
+                </label>
+                <DateOfBirthSelect
+                  id={`driver-${i}-dateOfBirth`}
+                  className={inputClass}
+                  value={driver.dateOfBirth}
+                  onChange={(dateOfBirth) => updateDriver(i, { dateOfBirth })}
+                />
+              </div>
+
+              <div>
+                <label className={labelClass} htmlFor={`driver-${i}-licenseNumber`}>Driver license number</label>
+                <input
+                  id={`driver-${i}-licenseNumber`}
+                  className={inputClass}
+                  required
+                  value={driver.licenseNumber}
+                  onChange={(e) => updateDriver(i, { licenseNumber: e.target.value })}
+                />
               </div>
 
               <div>
