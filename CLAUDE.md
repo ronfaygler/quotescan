@@ -24,3 +24,9 @@ For all new features and bug fixes in this project, follow test-driven developme
 5. Only then move to the next behavior.
 
 Don't write implementation code ahead of its test. This applies even to small changes — a one-line fix still gets a test written first when practical (e.g. a bug fix should start with a test that reproduces the bug).
+
+## Workflow: commit & push reminder
+
+At the end of every finished task (tests green, change verified), remind the user to **commit and push**, and offer to do it. Don't commit or push without the user's go-ahead. If uncommitted work from earlier tasks is still piling up, say so.
+
+Nothing in the repo deploys on push (there's no CI workflow). Production (Cloudflare Workers, `pointerinsuranceagents.com`) is updated manually with `npm run build:vinext && npm run deploy:vinext`, so mention that too when a change should go live.
