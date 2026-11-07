@@ -10,6 +10,9 @@
     { "pattern": "pointerinsuranceagents.com", "custom_domain": true },
     { "pattern": "www.pointerinsuranceagents.com", "custom_domain": true }
   ],
+  "vars": {
+    "GOOGLE_SERVICE_ACCOUNT_EMAIL": "new-leads@quotescan-509210.iam.gserviceaccount.com"
+  },
   "assets": {
     "directory": "dist/client",
     "not_found_handling": "none",
