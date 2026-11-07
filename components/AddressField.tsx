@@ -27,10 +27,11 @@ interface AddressFieldProps {
   onChange: (value: string) => void;
   required?: boolean;
   id?: string;
+  invalid?: boolean;
 }
 
 // Falls back to a plain text input when no Google Places API key is configured.
-export default function AddressField({ value, onChange, required, id }: AddressFieldProps) {
+export default function AddressField({ value, onChange, required, id, invalid }: AddressFieldProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -90,8 +91,12 @@ export default function AddressField({ value, onChange, required, id }: AddressF
   }, []);
 
   if (GOOGLE_PLACES_API_KEY) {
-    return <div ref={containerRef} />;
+    return <div ref={containerRef} className={invalid ? "address-invalid" : undefined} />;
   }
+
+  const invalidClass = invalid
+    ? "border-red-400 ring-2 ring-red-100"
+    : "border-zinc-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
   return (
     <input
@@ -101,7 +106,7 @@ export default function AddressField({ value, onChange, required, id }: AddressF
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder="Street address, city, state, ZIP"
-      className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+      className={`w-full rounded-md border px-3 py-2 text-base focus:outline-none ${invalidClass}`}
     />
   );
 }

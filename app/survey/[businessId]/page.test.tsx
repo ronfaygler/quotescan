@@ -7,31 +7,28 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/components/SurveyForm", () => ({
-  default: ({ businessId }: { businessId: string }) => (
-    <div data-testid="survey-form">{businessId}</div>
-  ),
-}));
-
-import SurveyPage from "./page";
+import BusinessLandingPage from "./page";
 import { notFound } from "next/navigation";
 
-describe("SurveyPage", () => {
-  it("renders the business name and survey form for a known business", async () => {
-    const jsx = await SurveyPage({
+describe("BusinessLandingPage", () => {
+  it("renders the marketing page for a known slug without a visible referral line", async () => {
+    const jsx = await BusinessLandingPage({
       params: Promise.resolve({ businessId: "test-business" }),
     });
     render(jsx);
 
-    expect(screen.getByText("Test Business")).toBeInTheDocument();
-    expect(screen.getByTestId("survey-form")).toHaveTextContent(
-      "test-business"
-    );
+    expect(screen.queryByText(/referred by/i)).not.toBeInTheDocument();
+
+    const ctaLinks = screen.getAllByRole("link", { name: /start.*quote/i });
+    expect(ctaLinks.length).toBeGreaterThanOrEqual(2);
+    for (const link of ctaLinks) {
+      expect(link).toHaveAttribute("href", "/survey/test-business/quote");
+    }
   });
 
   it("calls notFound for an unknown business slug", async () => {
     await expect(
-      SurveyPage({ params: Promise.resolve({ businessId: "nope" }) })
+      BusinessLandingPage({ params: Promise.resolve({ businessId: "nope" }) })
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
   });

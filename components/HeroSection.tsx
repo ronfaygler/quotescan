@@ -1,0 +1,56 @@
+import Image from "next/image";
+import Link from "next/link";
+
+export default function HeroSection({
+  headline,
+  subheadline,
+  ctaLabel,
+  ctaHref,
+  trustPoints,
+}: {
+  headline: string;
+  subheadline: string;
+  ctaLabel: string;
+  ctaHref: string;
+  trustPoints: string[];
+}) {
+  return (
+    <section
+      data-testid="hero-section"
+      className="relative overflow-hidden px-4 py-24 text-center sm:py-32"
+    >
+      <Image
+        src="/background.jpg"
+        alt=""
+        fill
+        priority
+        sizes="100vw"
+        className="object-cover"
+      />
+      <div className="absolute inset-0 bg-gradient-to-b from-indigo-950/80 via-indigo-950/60 to-indigo-950/80" />
+
+      <div className="relative mx-auto max-w-2xl">
+        <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
+          {headline}
+        </h1>
+        <p className="mt-4 text-lg text-indigo-50">{subheadline}</p>
+        <Link
+          href={ctaHref}
+          className="mt-8 inline-block rounded-full bg-white px-10 py-4 text-lg font-bold text-indigo-700 shadow-xl transition hover:bg-indigo-50"
+        >
+          {ctaLabel}
+        </Link>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          {trustPoints.map((point) => (
+            <span
+              key={point}
+              className="rounded-full bg-white/10 px-4 py-1.5 text-sm font-medium text-white shadow-sm ring-1 ring-white/30 backdrop-blur-sm"
+            >
+              {point}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

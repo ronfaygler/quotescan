@@ -16,13 +16,16 @@ vi.mock("./AddressField", () => ({
     id,
     value,
     onChange,
+    invalid,
   }: {
     id?: string;
     value: string;
     onChange: (v: string) => void;
+    invalid?: boolean;
   }) => (
     <input
       id={id}
+      data-invalid={invalid ? "true" : "false"}
       placeholder="Street address, city, state, ZIP"
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -32,22 +35,25 @@ vi.mock("./AddressField", () => ({
 
 const decodeVinMock = vi.mocked(decodeVin);
 
+// Step 1 is now just contact info + consent; address moved to step 2.
 async function fillStep1(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("First name"), "Jane");
   await user.type(screen.getByLabelText("Last name"), "Doe");
+  await user.type(screen.getByLabelText("Email"), "jane@example.com");
+  await user.type(screen.getByLabelText("Phone"), "5551234567");
+  await user.click(screen.getByLabelText(/תנאי השימוש/));
+}
+
+async function goToStep2(user: ReturnType<typeof userEvent.setup>) {
+  await fillStep1(user);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+}
+
+async function fillAddress(user: ReturnType<typeof userEvent.setup>) {
   await user.type(
     screen.getByPlaceholderText(/street address/i),
     "123 Main St"
   );
-  await user.type(screen.getByLabelText("Email"), "jane@example.com");
-  await user.type(screen.getByLabelText("Phone"), "5551234567");
-}
-
-// Step 1's required fields must be filled for the form's native validation to
-// let the "Next" submit through, so filling step 1 is baked into this helper.
-async function goToStep2(user: ReturnType<typeof userEvent.setup>) {
-  await fillStep1(user);
-  await user.click(screen.getByRole("button", { name: "Next" }));
 }
 
 async function fillDateOfBirth(
@@ -59,8 +65,11 @@ async function fillDateOfBirth(
   await user.selectOptions(screen.getByLabelText("Year"), year);
 }
 
+// Step 2's required fields (address + primary driver details) must be filled
+// for the form's validation to let the "Next" submit through.
 async function goToStep3(user: ReturnType<typeof userEvent.setup>) {
   await goToStep2(user);
+  await fillAddress(user);
   await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
   await fillDateOfBirth(user);
   await user.type(screen.getByLabelText("Driver license number"), "D123");
@@ -87,13 +96,17 @@ describe("SurveyForm", () => {
     vi.unstubAllGlobals();
   });
 
-  it("renders step 1 fields on initial render", () => {
+  it("renders step 1 fields on initial render, with no address field", () => {
     render(<SurveyForm businessId="test-business" />);
 
     expect(screen.getByLabelText("First name")).toBeInTheDocument();
     expect(screen.getByLabelText("Last name")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Phone")).toBeInTheDocument();
+    expect(screen.getByLabelText(/תנאי השימוש/)).toBeInTheDocument();
+    expect(
+      screen.queryByPlaceholderText(/street address/i)
+    ).not.toBeInTheDocument();
   });
 
   it("disables the Back button on step 1", () => {
@@ -133,7 +146,7 @@ describe("SurveyForm", () => {
     expect(screen.getByText("Last name is required.")).toBeInTheDocument();
   });
 
-  it("blocks progression and shows a message when the address is left empty", async () => {
+  it("requires accepting the terms of service before leaving step 1", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
     await user.type(screen.getByLabelText("First name"), "Jane");
@@ -143,7 +156,7 @@ describe("SurveyForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(screen.getByText("Address is required.")).toBeInTheDocument();
+    expect(screen.getByText(/תנאי השימוש is required\./)).toBeInTheDocument();
     expect(screen.queryByLabelText("Date of birth")).not.toBeInTheDocument();
   });
 
@@ -152,16 +165,69 @@ describe("SurveyForm", () => {
     render(<SurveyForm businessId="test-business" />);
     await user.type(screen.getByLabelText("First name"), "Jane");
     await user.type(screen.getByLabelText("Last name"), "Doe");
-    await user.type(
-      screen.getByPlaceholderText(/street address/i),
-      "123 Main St"
-    );
     await user.type(screen.getByLabelText("Email"), "jane@example.com");
     await user.type(screen.getByLabelText("Phone"), "555");
 
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     expect(screen.getByText("Enter a valid phone.")).toBeInTheDocument();
+  });
+
+  it("blocks progression to step 3 and shows a message when the address is left empty", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    expect(
+      screen.getByPlaceholderText(/street address/i)
+    ).toHaveAttribute("data-invalid", "false");
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await fillDateOfBirth(user);
+    await user.type(screen.getByLabelText("Driver license number"), "D123");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Address is required.")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText(/street address/i)
+    ).toHaveAttribute("data-invalid", "true");
+    expect(
+      screen.queryByLabelText("VIN (optional)")
+    ).not.toBeInTheDocument();
+  });
+
+  it("reports the missing address before any other empty step-2 field", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+
+    // Nothing else on step 2 is filled in either (years licensed, date of
+    // birth, license number are all still empty), yet address must win.
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Address is required.")).toBeInTheDocument();
+    expect(
+      screen.getByPlaceholderText(/street address/i)
+    ).toHaveAttribute("data-invalid", "true");
+  });
+
+  it("clears the address-invalid styling once an address is entered", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await fillDateOfBirth(user);
+    await user.type(screen.getByLabelText("Driver license number"), "D123");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(
+      screen.getByPlaceholderText(/street address/i)
+    ).toHaveAttribute("data-invalid", "true");
+
+    await fillAddress(user);
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(
+      screen.getByLabelText("VIN (optional)")
+    ).toBeInTheDocument();
   });
 
   it("clears the validation message once the step is completed successfully", async () => {
@@ -392,12 +458,7 @@ describe("SurveyForm", () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
 
-    await goToStep2(user);
-    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
-    await fillDateOfBirth(user);
-    await user.type(screen.getByLabelText("Driver license number"), "D123");
-    await user.click(screen.getByRole("button", { name: "Next" }));
-
+    await goToStep3(user);
     await user.type(screen.getByLabelText("VIN (optional)"), "1HGCM82633A004352");
     await fillVehicle(user);
 
@@ -420,6 +481,7 @@ describe("SurveyForm", () => {
     expect(body.businessId).toBe("test-business");
     expect(body.primaryDriver.firstName).toBe("Jane");
     expect(body.primaryDriver.phone).toBe("(555) 123-4567");
+    expect(body.primaryDriver.address).toBe("123 Main St");
     expect(body.vehicles[0].vin).toBe("1HGCM82633A004352");
   });
 

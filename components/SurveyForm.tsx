@@ -79,6 +79,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     email: "",
     phone: "",
   });
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [drivers, setDrivers] = useState<Driver[]>([{ ...EMPTY_DRIVER }]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([{ ...EMPTY_VEHICLE }]);
 
@@ -132,12 +133,18 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   function handleStepSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
-    // AddressField's Google Places widget doesn't participate in native
-    // HTML5 validation, so it's checked separately here.
-    if (step === 1 && !primaryDriver.address.trim()) {
-      setShowValidation(true);
-      setInvalidMessage("Address is required.");
-      return;
+    // Step 2's form is rendered with noValidate so this runs before the
+    // browser's native validation gets a chance to report a different
+    // field first — address must always win when it's the one missing.
+    if (step === 2) {
+      if (!primaryDriver.address.trim()) {
+        setShowValidation(true);
+        setInvalidMessage("Address is required.");
+        return;
+      }
+      // Address is fine — now trigger native validation for the rest of
+      // step 2's fields (it was skipped because of noValidate).
+      if (!e.currentTarget.reportValidity()) return;
     }
 
     setShowValidation(false);
@@ -190,7 +197,11 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   }
 
   return (
-    <form onSubmit={handleStepSubmit} onInvalidCapture={handleInvalid}>
+    <form
+      onSubmit={handleStepSubmit}
+      onInvalidCapture={handleInvalid}
+      noValidate={step === 2}
+    >
       <div className="mb-6 flex gap-2">
         {[1, 2, 3].map((s) => (
           <div
@@ -229,15 +240,6 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
             />
           </div>
           <div>
-            <label className={labelClass} htmlFor="address">Address</label>
-            <AddressField
-              id="address"
-              value={primaryDriver.address}
-              onChange={(address) => setPrimaryDriver((p) => ({ ...p, address }))}
-              required
-            />
-          </div>
-          <div>
             <label className={labelClass} htmlFor="email">Email</label>
             <input
               id="email"
@@ -265,11 +267,37 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               }
             />
           </div>
+          <div className="flex items-start gap-2">
+            <input
+              id="acceptTerms"
+              type="checkbox"
+              required
+              checked={acceptedTerms}
+              onChange={(e) => setAcceptedTerms(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <label htmlFor="acceptTerms" className="text-sm text-zinc-700">
+              אני מסכים/ה{" "}
+              <span className="font-medium text-indigo-700">
+                לתנאי השימוש
+              </span>
+            </label>
+          </div>
         </div>
       )}
 
       {step === 2 && (
         <div className="space-y-6">
+          <div>
+            <label className={labelClass} htmlFor="address">Address</label>
+            <AddressField
+              id="address"
+              value={primaryDriver.address}
+              onChange={(address) => setPrimaryDriver((p) => ({ ...p, address }))}
+              required
+              invalid={showValidation && !primaryDriver.address.trim()}
+            />
+          </div>
           {drivers.map((driver, i) => (
             <div key={i} className="rounded-lg border border-zinc-200 p-4 space-y-4">
               <h3 className="font-medium text-zinc-900">
