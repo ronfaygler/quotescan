@@ -29,4 +29,6 @@ Don't write implementation code ahead of its test. This applies even to small ch
 
 At the end of every finished task (tests green, change verified), remind the user to **commit and push**, and offer to do it. Don't commit or push without the user's go-ahead. If uncommitted work from earlier tasks is still piling up, say so.
 
-Nothing in the repo deploys on push (there's no CI workflow). Production (Cloudflare Workers, `pointerinsuranceagents.com`) is updated manually with `npm run build:vinext && npm run deploy:vinext`, so mention that too when a change should go live.
+**Pushing to `master` deploys to production.** Cloudflare Workers Builds is connected to the GitHub repo and auto-deploys `pointerinsuranceagents.com` on every push, so treat a push as a release: make sure the unit tests, the e2e suite and `npm run build:vinext` pass first.
+
+Cloudflare installs with `npm clean-install`, which rejects peer-dependency conflicts that a local `npm install` may have tolerated. `react-server-dom-webpack` must stay on exactly the same version as `react`/`react-dom`; bump all three together.

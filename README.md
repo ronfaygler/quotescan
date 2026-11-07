@@ -127,14 +127,17 @@ Each code points to `https://pointerinsuranceagents.com/survey/<slug>` and uses 
 
 ## Deployment
 
-The production build targets Cloudflare Workers:
-
-```bash
-npm run build:vinext    # build for Workers
-npm run deploy:vinext   # deploy with Wrangler
-```
+The app runs on Cloudflare Workers. **Every push to `master` deploys automatically:** Cloudflare Workers Builds is connected to this repository, and it installs, builds and deploys on each push.
 
 `wrangler.jsonc` binds the Worker to `pointerinsuranceagents.com` and `www.pointerinsuranceagents.com`.
+
+To build or deploy by hand:
+
+```bash
+npm run build:vinext    # production build for Workers
+npm run start:vinext    # preview the build locally in Cloudflare's runtime
+npm run deploy:vinext   # deploy with Wrangler
+```
 
 ## Roadmap
 
