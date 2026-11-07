@@ -4,7 +4,19 @@ import { useRef, useState, type FormEvent } from "react";
 import AddressField from "./AddressField";
 import DateOfBirthSelect from "./DateOfBirthSelect";
 import InfoModal from "./InfoModal";
+import MakeCombobox from "./MakeCombobox";
 import { decodeVin } from "@/lib/decode-vin";
+import {
+  INTERNATIONAL_LICENSE_PATTERN,
+  LICENSE_NUMBER_PATTERN,
+  PERSON_NAME_PATTERN,
+  VEHICLE_TEXT_PATTERN,
+  isValidVehicleYear,
+  isValidVin,
+  normalizeLicenseNumber,
+} from "@/lib/form-validation";
+import { INTERNATIONAL, LICENSE_STATE_OPTIONS } from "@/lib/us-states";
+import { findMake } from "@/lib/vehicle-makes";
 import {
   COVERAGE_DESCRIPTIONS,
   COVERAGE_OPTIONS,
@@ -21,6 +33,7 @@ const EMPTY_DRIVER: Driver = {
   fullName: "",
   relationship: "",
   dateOfBirth: "",
+  licenseState: "California",
   licenseNumber: "",
   yearsLicensed: "",
 };
@@ -53,10 +66,14 @@ function fieldLabel(target: HTMLElement): string {
 }
 
 function friendlyMessage(target: HTMLInputElement | HTMLSelectElement): string {
-  const label = fieldLabel(target);
-  return target.validity.valueMissing
-    ? `${label} is required.`
-    : `Enter a valid ${label.toLowerCase()}.`;
+  const label = fieldLabel(target).replace(/\s*\(optional\)$/i, "");
+  if (target.validity.valueMissing) return `${label} is required.`;
+  // Lowercase for mid-sentence use, but keep acronyms like "VIN" as-is.
+  const inSentence = label
+    .split(" ")
+    .map((w) => (w === w.toUpperCase() ? w : w.toLowerCase()))
+    .join(" ");
+  return `Enter a valid ${inSentence}.`;
 }
 
 class SubmitError extends Error {}
@@ -104,7 +121,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
       if (decoded) {
         updateVehicle(index, {
           year: decoded.year,
-          make: decoded.make,
+          make: findMake(decoded.make) ?? decoded.make,
           model: decoded.model,
         });
       }
@@ -223,6 +240,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               id="firstName"
               className={inputClass}
               required
+              pattern={PERSON_NAME_PATTERN}
               value={primaryDriver.firstName}
               onChange={(e) =>
                 setPrimaryDriver((p) => ({ ...p, firstName: e.target.value }))
@@ -235,6 +253,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               id="lastName"
               className={inputClass}
               required
+              pattern={PERSON_NAME_PATTERN}
               value={primaryDriver.lastName}
               onChange={(e) =>
                 setPrimaryDriver((p) => ({ ...p, lastName: e.target.value }))
@@ -316,6 +335,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                       id={`driver-${i}-fullName`}
                       className={inputClass}
                       required
+                      pattern={PERSON_NAME_PATTERN}
                       value={driver.fullName}
                       onChange={(e) => updateDriver(i, { fullName: e.target.value })}
                     />
@@ -382,13 +402,39 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               </div>
 
               <div>
+                <label className={labelClass} htmlFor={`driver-${i}-licenseState`}>License state</label>
+                <select
+                  id={`driver-${i}-licenseState`}
+                  className={inputClass}
+                  required
+                  value={driver.licenseState}
+                  onChange={(e) => updateDriver(i, { licenseState: e.target.value })}
+                >
+                  {LICENSE_STATE_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <label className={labelClass} htmlFor={`driver-${i}-licenseNumber`}>Driver license number</label>
                 <input
                   id={`driver-${i}-licenseNumber`}
                   className={inputClass}
                   required
+                  pattern={
+                    driver.licenseState === INTERNATIONAL
+                      ? INTERNATIONAL_LICENSE_PATTERN
+                      : LICENSE_NUMBER_PATTERN
+                  }
+                  maxLength={driver.licenseState === INTERNATIONAL ? 20 : 13}
+                  autoCapitalize="characters"
                   value={driver.licenseNumber}
-                  onChange={(e) => updateDriver(i, { licenseNumber: e.target.value })}
+                  onChange={(e) =>
+                    updateDriver(i, { licenseNumber: normalizeLicenseNumber(e.target.value) })
+                  }
                 />
               </div>
 
@@ -451,6 +497,12 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   id={`vehicle-${i}-vin`}
                   className={inputClass}
                   maxLength={17}
+                  autoCapitalize="characters"
+                  ref={(el) => {
+                    el?.setCustomValidity(
+                      vehicle.vin === "" || isValidVin(vehicle.vin) ? "" : "Invalid VIN"
+                    );
+                  }}
                   value={vehicle.vin}
                   onChange={(e) => handleVinChange(i, e.target.value)}
                 />
@@ -458,25 +510,33 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   Year, make, and model will fill in automatically once you enter the VIN.
                 </p>
               </div>
-              <div className="grid grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div>
                   <label className={labelClass} htmlFor={`vehicle-${i}-year`}>Year</label>
                   <input
                     id={`vehicle-${i}-year`}
                     className={inputClass}
                     required
+                    inputMode="numeric"
+                    maxLength={4}
+                    ref={(el) => {
+                      el?.setCustomValidity(
+                        vehicle.year === "" || isValidVehicleYear(vehicle.year)
+                          ? ""
+                          : "Invalid year"
+                      );
+                    }}
                     value={vehicle.year}
                     onChange={(e) => updateVehicle(i, { year: e.target.value })}
                   />
                 </div>
                 <div>
                   <label className={labelClass} htmlFor={`vehicle-${i}-make`}>Make</label>
-                  <input
+                  <MakeCombobox
                     id={`vehicle-${i}-make`}
-                    className={inputClass}
-                    required
+                    inputClassName={inputClass}
                     value={vehicle.make}
-                    onChange={(e) => updateVehicle(i, { make: e.target.value })}
+                    onChange={(make) => updateVehicle(i, { make })}
                   />
                 </div>
                 <div>
@@ -485,6 +545,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                     id={`vehicle-${i}-model`}
                     className={inputClass}
                     required
+                    pattern={VEHICLE_TEXT_PATTERN}
                     value={vehicle.model}
                     onChange={(e) => updateVehicle(i, { model: e.target.value })}
                   />

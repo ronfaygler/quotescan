@@ -47,6 +47,7 @@ export interface Driver {
   fullName: string;
   relationship: string; // empty for the primary driver
   dateOfBirth: string;
+  licenseState: string;
   licenseNumber: string;
   yearsLicensed: YearsLicensed | "";
 }

@@ -16,6 +16,7 @@ const basePayload: SurveyPayload = {
       fullName: "",
       relationship: "",
       dateOfBirth: "1990-01-01",
+      licenseState: "California",
       licenseNumber: "D1234567",
       yearsLicensed: "5+",
     },
@@ -66,6 +67,28 @@ describe("formatSurveyEmail", () => {
     expect(email).toContain("Years licensed: 5+");
   });
 
+  it("includes each driver's license state", () => {
+    const payload: SurveyPayload = {
+      ...basePayload,
+      drivers: [
+        ...basePayload.drivers,
+        {
+          fullName: "John Doe",
+          relationship: "Spouse",
+          dateOfBirth: "1988-05-05",
+          licenseState: "International",
+          licenseNumber: "X99887766",
+          yearsLicensed: "1",
+        },
+      ],
+    };
+
+    const email = formatSurveyEmail(payload, "Test Business");
+
+    expect(email).toContain("License state: California");
+    expect(email).toContain("License state: International");
+  });
+
   it("omits the relationship line for the primary driver", () => {
     const email = formatSurveyEmail(basePayload, "Test Business");
     const primaryDriverBlock = email.split("Driver 1:")[1].split("\n\n")[0];
@@ -82,6 +105,7 @@ describe("formatSurveyEmail", () => {
           fullName: "John Doe",
           relationship: "Spouse",
           dateOfBirth: "1988-05-05",
+          licenseState: "International",
           licenseNumber: "D7654321",
           yearsLicensed: "5+",
         },
@@ -139,6 +163,7 @@ describe("formatSurveyEmail", () => {
           fullName: "John Doe",
           relationship: "Spouse",
           dateOfBirth: "1988-05-05",
+          licenseState: "International",
           licenseNumber: "D7654321",
           yearsLicensed: "5+",
         },

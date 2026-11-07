@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SurveyForm from "./SurveyForm";
 import { decodeVin } from "@/lib/decode-vin";
@@ -384,7 +384,7 @@ describe("SurveyForm", () => {
     await waitFor(() =>
       expect(screen.getByLabelText("Year")).toHaveValue("2003")
     );
-    expect(screen.getByLabelText("Make")).toHaveValue("HONDA");
+    expect(screen.getByLabelText("Make")).toHaveValue("Honda");
     expect(screen.getByLabelText("Model")).toHaveValue("Accord");
   });
 
@@ -451,6 +451,194 @@ describe("SurveyForm", () => {
 
     expect(screen.getByText("Make is required.")).toBeInTheDocument();
     expect(screen.queryByText("Thank you!")).not.toBeInTheDocument();
+  });
+
+  describe("input validation", () => {
+    async function submitVehicle(
+      user: ReturnType<typeof userEvent.setup>,
+      overrides: { vin?: string; year?: string; make?: string; model?: string } = {}
+    ) {
+      const { vin = "", year = "2020", make = "Honda", model = "Accord" } = overrides;
+      await goToStep3(user);
+      if (vin) await user.type(screen.getByLabelText("VIN (optional)"), vin);
+      await user.type(screen.getByLabelText("Year"), year);
+      await user.type(screen.getByLabelText("Make"), make);
+      await user.type(screen.getByLabelText("Model"), model);
+      await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+    }
+
+    it("rejects a vehicle year outside 1900 to next year", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+
+      await submitVehicle(user, { year: "356" });
+
+      expect(screen.getByText("Enter a valid year.")).toBeInTheDocument();
+      expect(screen.queryByText("Thank you!")).not.toBeInTheDocument();
+    });
+
+    it("rejects a make that isn't on the list", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+
+      await submitVehicle(user, { make: "te" });
+
+      expect(screen.getByText("Enter a valid make.")).toBeInTheDocument();
+    });
+
+    it("rejects a model made of symbols", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+
+      await submitVehicle(user, { model: "!!!" });
+
+      expect(screen.getByText("Enter a valid model.")).toBeInTheDocument();
+    });
+
+    it("rejects a VIN whose check digit doesn't match", async () => {
+      decodeVinMock.mockResolvedValue(null);
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+
+      await submitVehicle(user, { vin: "1HGCM82633A004353" });
+
+      expect(screen.getByText("Enter a valid VIN.")).toBeInTheDocument();
+    });
+
+    it("submits a make picked from the dropdown, and one entered under Other", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep3(user);
+      await user.type(screen.getByLabelText("Year"), "2020");
+      await user.type(screen.getByLabelText("Make"), "mer");
+      await user.click(screen.getByRole("option", { name: "Mercedes-Benz" }));
+      await user.type(screen.getByLabelText("Model"), "C300");
+      await user.selectOptions(screen.getByLabelText("Coverage"), "Basic");
+      await user.click(screen.getByRole("button", { name: "+ Add vehicle" }));
+
+      const makes = screen.getAllByLabelText("Make");
+      await user.type(screen.getAllByLabelText("Year")[1], "1966");
+      await user.click(makes[1]);
+      await user.click(screen.getByRole("option", { name: "Other" }));
+      await user.type(screen.getByLabelText("Other make"), "Shelby");
+      await user.type(screen.getAllByLabelText("Model")[1], "GT350");
+      await user.selectOptions(screen.getAllByLabelText("Coverage")[1], "Basic");
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await waitFor(() => expect(screen.getByText("Thank you!")).toBeInTheDocument());
+      const body = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+      expect(body.vehicles.map((v: { make: string }) => v.make)).toEqual([
+        "Mercedes-Benz",
+        "Shelby",
+      ]);
+    });
+
+    it("rejects a driver license number that's too short", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await fillAddress(user);
+      await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+      await fillDateOfBirth(user);
+      await user.type(screen.getByLabelText("Driver license number"), "D1");
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Enter a valid driver license number.")).toBeInTheDocument();
+    });
+
+    it("offers a License state dropdown with all 50 states and International, set to California", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+
+      const state = screen.getByLabelText("License state");
+      expect(state).toHaveValue("California");
+      const options = within(state).getAllByRole("option").map((o) => o.textContent);
+      expect(options).toHaveLength(51);
+      expect(options.at(-1)).toBe("International");
+    });
+
+    it("submits each driver's license state", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await user.selectOptions(screen.getByLabelText("License state"), "Nevada");
+      await fillAddress(user);
+      await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+      await fillDateOfBirth(user);
+      await user.type(screen.getByLabelText("Driver license number"), "D123");
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await fillVehicle(user);
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await waitFor(() => expect(screen.getByText("Thank you!")).toBeInTheDocument());
+      const body = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+      expect(body.drivers[0].licenseState).toBe("Nevada");
+    });
+
+    it("allows longer license numbers for International, but caps US states at 13 characters", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      const license = screen.getByLabelText("Driver license number");
+
+      await user.type(license, "AB12345678901234");
+      expect(license).toHaveValue("AB12345678901");
+
+      await user.clear(license);
+      await user.selectOptions(screen.getByLabelText("License state"), "International");
+      await user.type(license, "AB12345678901234");
+      expect(license).toHaveValue("AB12345678901234");
+
+      await fillAddress(user);
+      await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+      await fillDateOfBirth(user);
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      expect(screen.getByLabelText("VIN (optional)")).toBeInTheDocument();
+    });
+
+    it("rejects a long international number once the state is switched back to a US state", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await user.selectOptions(screen.getByLabelText("License state"), "International");
+      await user.type(screen.getByLabelText("Driver license number"), "AB12345678901234");
+      await user.selectOptions(screen.getByLabelText("License state"), "California");
+      await fillAddress(user);
+      await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+      await fillDateOfBirth(user);
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Enter a valid driver license number.")).toBeInTheDocument();
+    });
+
+    it("uppercases the license number and drops spaces and dashes as it's typed", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+
+      await user.type(screen.getByLabelText("Driver license number"), "a123-45 67");
+
+      expect(screen.getByLabelText("Driver license number")).toHaveValue("A1234567");
+    });
+
+    it("rejects a first name containing digits", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await user.type(screen.getByLabelText("First name"), "J4ne");
+      await user.type(screen.getByLabelText("Last name"), "Doe");
+      await user.type(screen.getByLabelText("Email"), "jane@example.com");
+      await user.type(screen.getByLabelText("Phone"), "5551234567");
+      await user.click(screen.getByLabelText(/תנאי השימוש/));
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Enter a valid first name.")).toBeInTheDocument();
+    });
   });
 
   it("submits successfully without a VIN, as long as year/make/model are filled", async () => {

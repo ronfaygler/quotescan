@@ -21,6 +21,7 @@ export function formatSurveyEmail(payload: SurveyPayload, businessName: string):
     lines.push(`Driver ${i + 1}: ${name}`);
     if (d.relationship) lines.push(`  Relationship: ${d.relationship}`);
     lines.push(`  Date of birth: ${d.dateOfBirth}`);
+    lines.push(`  License state: ${d.licenseState}`);
     lines.push(`  License number: ${d.licenseNumber}`);
     lines.push(`  Years licensed: ${d.yearsLicensed}`);
   });

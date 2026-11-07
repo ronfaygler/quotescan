@@ -62,6 +62,66 @@ test.describe("on a touch screen", () => {
   });
 });
 
+test.describe("field validation in a real browser", () => {
+  async function expectNextBlockedWith(page: Page, message: string) {
+    await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.getByText(message)).toBeVisible();
+  }
+
+  test("rejects a first name with digits", async ({ page }) => {
+    await page.goto(QUOTE);
+    await page.getByLabel("First name").fill("J4ne");
+    await page.getByLabel("Last name").fill("Doe");
+    await page.getByLabel("Email").fill("jane@example.com");
+    await page.getByLabel("Phone").fill("5551234567");
+    await page.getByLabel(/תנאי השימוש/).check();
+
+    await expectNextBlockedWith(page, "Enter a valid first name.");
+  });
+
+  test("rejects a too-short driver license number", async ({ page }) => {
+    await page.goto(QUOTE);
+    await fillStep1(page);
+    await page.getByPlaceholder(/street address/i).fill("123 Main St");
+    await page.getByLabel("Month").selectOption("01");
+    await page.getByLabel("Day").selectOption("01");
+    await page.getByLabel("Year", { exact: true }).selectOption("1990");
+    await page.getByLabel("Years licensed").selectOption("5+");
+    await page.getByLabel("Driver license number").fill("D1");
+
+    await expectNextBlockedWith(page, "Enter a valid driver license number.");
+  });
+
+  test("rejects a bad vehicle year, an unknown make, and a mistyped VIN", async ({ page }) => {
+    await page.route("**vpic.nhtsa.dot.gov/**", (route) => route.fulfill({ json: { Results: [] } }));
+    await page.route("**/api/submit-survey", (route) => route.fulfill({ json: { ok: true } }));
+    await page.goto(QUOTE);
+    await goToStep3(page);
+    const submit = page.getByRole("button", { name: "Submit" });
+
+    await page.getByLabel("Year", { exact: true }).fill("356");
+    await page.getByLabel("Make", { exact: true }).fill("te");
+    await page.getByLabel("Model", { exact: true }).fill("Accord");
+    await page.getByLabel("Coverage", { exact: true }).selectOption("Basic");
+    await submit.click();
+    await expect(page.getByText("Enter a valid year.")).toBeVisible();
+
+    await page.getByLabel("Year", { exact: true }).fill("2020");
+    await submit.click();
+    await expect(page.getByText("Enter a valid make.")).toBeVisible();
+
+    await page.getByLabel("Make", { exact: true }).fill("toy");
+    await page.getByRole("option", { name: "Toyota" }).click();
+    await page.getByLabel("VIN (optional)").fill("1HGCM82633A004353");
+    await submit.click();
+    await expect(page.getByText("Enter a valid VIN.")).toBeVisible();
+
+    await page.getByLabel("VIN (optional)").fill("");
+    await submit.click();
+    await expect(page.getByText("Thank you!")).toBeVisible();
+  });
+});
+
 test("hovering the coverage info button does not open the modal", async ({ page }) => {
   await page.goto(QUOTE);
   await goToStep3(page);
@@ -84,6 +144,44 @@ for (const path of ["/", QUOTE]) {
     await expect(logo).toBeInViewport({ ratio: 1 });
     const after = (await logo.boundingBox())!;
     expect(after.y).toBeCloseTo(before.y, 0);
+  });
+}
+
+test("hero headline uses regular bold with relaxed letter and line spacing", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  const style = await page
+    .getByRole("heading", { level: 1 })
+    .evaluate((el) => {
+      const s = getComputedStyle(el);
+      return {
+        weight: Number(s.fontWeight),
+        letterSpacing: s.letterSpacing === "normal" ? 0 : parseFloat(s.letterSpacing),
+        lineHeightRatio: parseFloat(s.lineHeight) / parseFloat(s.fontSize),
+      };
+    });
+
+  expect(style.weight).toBe(700);
+  expect(style.letterSpacing).toBeGreaterThan(0);
+  expect(style.lineHeightRatio).toBeGreaterThanOrEqual(1.2);
+});
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`hero text sits above the middle of the screen on ${viewport.name}`, async ({ page }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/");
+
+    const hero = page.getByTestId("hero-section");
+    const top = (await hero.getByRole("heading", { level: 1 }).boundingBox())!.y;
+    const lastPill = (await hero.getByText("High-Risk & New Drivers Welcome").boundingBox())!;
+    const blockCenter = (top + lastPill.y + lastPill.height) / 2;
+
+    expect(blockCenter).toBeLessThanOrEqual(viewport.height / 2 - 30);
   });
 }
 
@@ -214,9 +312,9 @@ test("completes the full 3-step survey and submits it tagged with the referring 
 
   // Step 3 — VIN is optional; filling it exercises the NHTSA auto-fill
   await page.getByLabel("VIN (optional)").fill("1HGCM82633A004352");
-  await expect(page.getByLabel("Year")).toHaveValue("2003");
-  await expect(page.getByLabel("Make")).toHaveValue("HONDA");
-  await expect(page.getByLabel("Model")).toHaveValue("Accord");
+  await expect(page.getByLabel("Year", { exact: true })).toHaveValue("2003");
+  await expect(page.getByLabel("Make", { exact: true })).toHaveValue("Honda");
+  await expect(page.getByLabel("Model", { exact: true })).toHaveValue("Accord");
   await page.getByLabel("Coverage", { exact: true }).selectOption("Basic");
 
   await page.getByRole("button", { name: "Submit" }).click();
