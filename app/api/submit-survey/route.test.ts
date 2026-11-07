@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SurveyPayload } from "@/lib/survey-types";
 
 const sendMock = vi.fn();
+const recordLeadMock = vi.fn();
 
 vi.mock("resend", () => ({
   Resend: vi.fn().mockImplementation(function Resend(this: {
@@ -9,6 +10,10 @@ vi.mock("resend", () => ({
   }) {
     this.emails = { send: sendMock };
   }),
+}));
+
+vi.mock("@/lib/google-sheets", () => ({
+  recordLead: recordLeadMock,
 }));
 
 const validPayload: SurveyPayload = {
@@ -26,6 +31,7 @@ const validPayload: SurveyPayload = {
       relationship: "",
       dateOfBirth: "1990-01-01",
       licenseNumber: "D123",
+      licenseState: "California",
       yearsLicensed: "5+",
     },
   ],
@@ -48,6 +54,8 @@ describe("POST /api/submit-survey", () => {
   beforeEach(() => {
     sendMock.mockReset();
     sendMock.mockResolvedValue({ data: { id: "email_123" }, error: null });
+    recordLeadMock.mockReset();
+    recordLeadMock.mockResolvedValue(undefined);
     process.env.RESEND_API_KEY = "test-api-key";
     process.env.LEAD_DESTINATION_EMAIL = "dest@example.com";
     delete process.env.RESEND_FROM_EMAIL;
@@ -175,5 +183,46 @@ describe("POST /api/submit-survey", () => {
     expect(res.status).toBe(502);
     const json = await res.json();
     expect(json).toEqual({ error: "Failed to send email" });
+    expect(recordLeadMock).not.toHaveBeenCalled();
+  });
+
+  it("records the lead in the Google Sheet after a successful email send", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(200);
+    expect(recordLeadMock).toHaveBeenCalledTimes(1);
+    expect(recordLeadMock).toHaveBeenCalledWith({
+      fullName: "Jane Doe",
+      phone: "(555) 123-4567",
+      email: "jane@example.com",
+      company: "Test Business",
+    });
+  });
+
+  it("falls back to the raw businessId as the company when the business is unknown", async () => {
+    const { POST } = await import("./route");
+
+    await POST(makeRequest({ ...validPayload, businessId: "unknown-slug" }));
+
+    expect(recordLeadMock).toHaveBeenCalledWith(
+      expect.objectContaining({ company: "unknown-slug" })
+    );
+  });
+
+  it("still returns ok when recording the lead in the Google Sheet fails", async () => {
+    recordLeadMock.mockRejectedValue(new Error("sheets unavailable"));
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toEqual({ ok: true });
+    expect(console.error).toHaveBeenCalledWith(
+      "Failed to record lead in Google Sheet:",
+      expect.any(Error)
+    );
   });
 });

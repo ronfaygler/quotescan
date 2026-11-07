@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { getBusinessName } from "@/lib/businesses";
 import { formatSurveyEmail } from "@/lib/format-email";
+import { recordLead } from "@/lib/google-sheets";
 import type { SurveyPayload } from "@/lib/survey-types";
 
 function isValidPayload(body: unknown): body is SurveyPayload {
@@ -42,6 +43,17 @@ export async function POST(request: Request) {
   if (error) {
     console.error("Resend error:", error);
     return NextResponse.json({ error: "Failed to send email" }, { status: 502 });
+  }
+
+  try {
+    await recordLead({
+      fullName: `${body.primaryDriver.firstName} ${body.primaryDriver.lastName}`,
+      phone: body.primaryDriver.phone,
+      email: body.primaryDriver.email,
+      company: businessName,
+    });
+  } catch (sheetError) {
+    console.error("Failed to record lead in Google Sheet:", sheetError);
   }
 
   return NextResponse.json({ ok: true });
