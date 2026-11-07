@@ -4,6 +4,7 @@ import HeroSection from "./HeroSection";
 import FeatureCard from "./FeatureCard";
 import ContactSection from "./ContactSection";
 import { ShieldCheckIcon, BoltIcon, SteeringWheelIcon, MapPinIcon } from "./icons";
+import { COMPANY_LICENSE_NUMBER } from "@/lib/company-contact";
 
 const FEATURES = [
   {
@@ -66,7 +67,8 @@ export default function HomeContent({ ctaHref }: { ctaHref: string }) {
       </section>
 
       <footer className="bg-zinc-900 px-4 py-6 text-center text-sm text-zinc-400">
-        Serving drivers across California.
+        <p>Serving drivers across California.</p>
+        <p className="mt-1">California Insurance License #{COMPANY_LICENSE_NUMBER}</p>
       </footer>
     </div>
   );

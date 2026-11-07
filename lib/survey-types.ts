@@ -26,6 +26,15 @@ export const COVERAGE_OPTIONS = [
 ] as const;
 export type Coverage = (typeof COVERAGE_OPTIONS)[number];
 
+export const COVERAGE_DESCRIPTIONS: Record<Coverage, string> = {
+  Basic:
+    "Liability coverage that meets California's legal minimum. It pays for injuries and damage you cause to others, but not for repairs to your own car.",
+  "Basic Coverage with Vehicle":
+    "Liability coverage plus protection for your own car: collision (accidents) and comprehensive (theft, vandalism, fire, weather).",
+  "High Limits":
+    "Liability limits well above the state minimum, for stronger protection of your savings and assets if you cause a serious accident.",
+};
+
 export interface PrimaryDriverInfo {
   firstName: string;
   lastName: string;

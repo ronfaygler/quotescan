@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import SurveyForm from "./SurveyForm";
 import { decodeVin } from "@/lib/decode-vin";
+import { COVERAGE_DESCRIPTIONS, COVERAGE_OPTIONS } from "@/lib/survey-types";
 
 vi.mock("@/lib/decode-vin", () => ({
   decodeVin: vi.fn(),
@@ -340,6 +341,21 @@ describe("SurveyForm", () => {
 
     expect(screen.getByLabelText("VIN (optional)")).toBeInTheDocument();
     expect(screen.getByLabelText("Coverage")).toBeInTheDocument();
+  });
+
+  it("explains every coverage option from an info button next to Coverage", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep3(user);
+
+    await user.click(
+      screen.getByRole("button", { name: "What do the coverage options mean?" })
+    );
+
+    const dialog = screen.getByRole("dialog", { name: "Coverage options" });
+    for (const option of COVERAGE_OPTIONS) {
+      expect(dialog).toHaveTextContent(COVERAGE_DESCRIPTIONS[option]);
+    }
   });
 
   it("uppercases VIN input as it is typed", async () => {

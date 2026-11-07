@@ -14,7 +14,7 @@ export default async function SurveyPage({
   if (!businessName) notFound();
 
   return (
-    <div className="flex flex-1 flex-col items-center bg-gradient-to-b from-indigo-50 via-white to-white px-4 py-8">
+    <div className="flex flex-1 flex-col items-center bg-gradient-to-b from-indigo-50 via-white to-white px-4 pb-8 pt-24 sm:pt-28">
       <div className="w-full max-w-lg">
         <Link
           href={`/survey/${businessId}`}
@@ -22,8 +22,8 @@ export default async function SurveyPage({
         >
           ← Back to Home
         </Link>
-        <div className="overflow-hidden rounded-xl bg-white shadow-md ring-1 ring-zinc-100">
-          <div className="h-1.5 bg-indigo-600" />
+        <div className="rounded-xl bg-white shadow-md ring-1 ring-zinc-100">
+          <div className="h-1.5 rounded-t-xl bg-indigo-600" />
           <div className="p-6">
             <h1 className="mb-6 text-lg font-semibold text-zinc-900">
               Get your auto insurance quote

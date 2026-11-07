@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 import Home from "./page";
+import { COMPANY_LICENSE_NUMBER } from "@/lib/company-contact";
 
 describe("Home", () => {
   it("renders the hero headline", () => {
@@ -66,6 +67,14 @@ describe("Home", () => {
     expect(whatsappLink).toHaveAttribute(
       "href",
       "https://wa.me/17477778977"
+    );
+  });
+
+  it("shows the company's insurance license number in the footer", () => {
+    render(<Home />);
+
+    expect(screen.getByRole("contentinfo")).toHaveTextContent(
+      `License #${COMPANY_LICENSE_NUMBER}`
     );
   });
 

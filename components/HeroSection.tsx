@@ -17,7 +17,7 @@ export default function HeroSection({
   return (
     <section
       data-testid="hero-section"
-      className="relative overflow-hidden px-4 py-24 text-center sm:py-32"
+      className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4 py-24 text-center"
     >
       <Image
         src="/background.jpg"
@@ -29,14 +29,14 @@ export default function HeroSection({
       />
       <div className="absolute inset-0 bg-gradient-to-b from-indigo-950/80 via-indigo-950/60 to-indigo-950/80" />
 
-      <div className="relative mx-auto max-w-2xl">
+      <div className="relative mx-auto w-full max-w-2xl">
         <h1 className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
           {headline}
         </h1>
         <p className="mt-4 text-lg text-indigo-50">{subheadline}</p>
         <Link
           href={ctaHref}
-          className="mt-8 inline-block rounded-full bg-white px-10 py-4 text-lg font-bold text-indigo-700 shadow-xl transition hover:bg-indigo-50"
+          className="mt-12 inline-block rounded-full bg-white px-10 py-4 text-lg font-bold text-indigo-700 shadow-xl transition hover:bg-indigo-50"
         >
           {ctaLabel}
         </Link>

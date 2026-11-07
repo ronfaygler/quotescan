@@ -3,8 +3,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import AddressField from "./AddressField";
 import DateOfBirthSelect from "./DateOfBirthSelect";
+import InfoModal from "./InfoModal";
 import { decodeVin } from "@/lib/decode-vin";
 import {
+  COVERAGE_DESCRIPTIONS,
   COVERAGE_OPTIONS,
   RELATIONSHIP_OPTIONS,
   YEARS_LICENSED_LABELS,
@@ -489,7 +491,27 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                 </div>
               </div>
               <div>
-                <label className={labelClass} htmlFor={`vehicle-${i}-coverage`}>Coverage</label>
+                <div className="mb-1 flex items-center gap-2">
+                  <label
+                    className="text-sm font-medium text-zinc-700"
+                    htmlFor={`vehicle-${i}-coverage`}
+                  >
+                    Coverage
+                  </label>
+                  <InfoModal
+                    label="What do the coverage options mean?"
+                    title="Coverage options"
+                  >
+                    <dl className="space-y-3">
+                      {COVERAGE_OPTIONS.map((c) => (
+                        <div key={c}>
+                          <dt className="font-semibold text-zinc-900">{c}</dt>
+                          <dd>{COVERAGE_DESCRIPTIONS[c]}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </InfoModal>
+                </div>
                 <select
                   id={`vehicle-${i}-coverage`}
                   className={inputClass}

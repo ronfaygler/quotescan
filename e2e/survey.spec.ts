@@ -16,10 +16,115 @@ async function fillStep1(page: Page) {
   await page.getByRole("button", { name: "Next", exact: true }).click();
 }
 
+async function goToStep3(page: Page) {
+  await fillStep1(page);
+  await page.getByPlaceholder(/street address/i).fill("123 Main St, Springfield, IL");
+  await page.getByLabel("Month").selectOption("01");
+  await page.getByLabel("Day").selectOption("01");
+  await page.getByLabel("Year", { exact: true }).selectOption("1990");
+  await page.getByLabel("Driver license number").fill("D1234567");
+  await page.getByLabel("Years licensed").selectOption("5+");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+}
+
+test.describe("on a touch screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("tapping the coverage info button opens and closes the explanation modal", async ({
+    page,
+  }) => {
+    await page.goto(QUOTE);
+    await goToStep3(page);
+
+    await page.getByRole("button", { name: "What do the coverage options mean?" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Coverage options" });
+    await expect(dialog).toContainText("High Limits");
+
+    await dialog.getByRole("button", { name: "Close" }).tap();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByLabel("Coverage", { exact: true })).toBeVisible();
+  });
+
+  test("coverage modal is fully visible on a narrow phone without any scrolling", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto(QUOTE);
+    await goToStep3(page);
+
+    await page.getByRole("button", { name: "What do the coverage options mean?" }).tap();
+
+    await expect(page.getByRole("dialog")).toBeInViewport({ ratio: 1 });
+    const overflowsSideways = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(overflowsSideways).toBe(false);
+  });
+});
+
+test("hovering the coverage info button does not open the modal", async ({ page }) => {
+  await page.goto(QUOTE);
+  await goToStep3(page);
+
+  await page.getByRole("button", { name: "What do the coverage options mean?" }).hover();
+
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+for (const path of ["/", QUOTE]) {
+  test(`logo stays pinned on screen after scrolling down ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto(path);
+    const logo = page.getByRole("link", { name: "Home", exact: true });
+    const before = (await logo.boundingBox())!;
+
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+
+    await expect(logo).toBeInViewport({ ratio: 1 });
+    const after = (await logo.boundingBox())!;
+    expect(after.y).toBeCloseTo(before.y, 0);
+  });
+}
+
+test("hero leaves at least 3rem between the tagline and the quote button", async ({ page }) => {
+  await page.goto("/");
+
+  const tagline = (await page.getByText("Great coverage. Great price. Great service.").boundingBox())!;
+  const button = (await page
+    .getByTestId("hero-section")
+    .getByRole("link", { name: "Start My Free Quote" })
+    .boundingBox())!;
+
+  expect(button.y - (tagline.y + tagline.height)).toBeGreaterThanOrEqual(48);
+});
+
 test("shows a 404 page for an unknown business slug", async ({ page }) => {
   const response = await page.goto("/survey/not-a-real-business");
   expect(response?.status()).toBe(404);
 });
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`hero fills the whole first screen on ${viewport.name}, with the rest of the page below it`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto("/");
+
+    const hero = await page.getByTestId("hero-section").boundingBox();
+    expect(hero).not.toBeNull();
+    expect(hero!.y).toBe(0);
+    expect(hero!.height).toBeCloseTo(viewport.height, 0);
+
+    const nextSection = await page
+      .getByRole("heading", { name: "Great Rates" })
+      .boundingBox();
+    expect(nextSection!.y).toBeGreaterThanOrEqual(viewport.height);
+  });
+}
 
 test("QR landing page leads to the quote form for the same business", async ({
   page,
@@ -34,6 +139,33 @@ test("QR landing page leads to the quote form for the same business", async ({
   await expect(page).toHaveURL(new RegExp(`${QUOTE}$`));
   await expect(page.getByLabel("First name")).toBeVisible();
 });
+
+test("logo on the quote form returns to the business landing page", async ({
+  page,
+}) => {
+  await page.goto(QUOTE);
+
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+
+  await expect(page).toHaveURL(new RegExp(`${LANDING}$`));
+});
+
+for (const viewport of [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+]) {
+  test(`logo does not cover the quote page's content on ${viewport.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    await page.goto(QUOTE);
+
+    const logo = (await page.getByRole("link", { name: "Home", exact: true }).boundingBox())!;
+    const backLink = (await page.getByRole("link", { name: /back to home/i }).boundingBox())!;
+
+    expect(backLink.y).toBeGreaterThanOrEqual(logo.y + logo.height);
+  });
+}
 
 test("Back to Home returns from the quote form to the business landing page", async ({
   page,
@@ -85,7 +217,7 @@ test("completes the full 3-step survey and submits it tagged with the referring 
   await expect(page.getByLabel("Year")).toHaveValue("2003");
   await expect(page.getByLabel("Make")).toHaveValue("HONDA");
   await expect(page.getByLabel("Model")).toHaveValue("Accord");
-  await page.getByLabel("Coverage").selectOption("Basic");
+  await page.getByLabel("Coverage", { exact: true }).selectOption("Basic");
 
   await page.getByRole("button", { name: "Submit" }).click();
 
