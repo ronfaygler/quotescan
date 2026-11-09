@@ -5,6 +5,7 @@ import SurveyForm from "./SurveyForm";
 import { decodeVin } from "@/lib/decode-vin";
 import { COVERAGE_DESCRIPTIONS, COVERAGE_OPTIONS } from "@/lib/survey-types";
 import { TERMS_VERSION } from "@/lib/terms-of-service";
+import { loadDraft, saveDraft } from "@/lib/survey-draft";
 
 vi.mock("@/lib/decode-vin", () => ({
   decodeVin: vi.fn(),
@@ -88,6 +89,7 @@ async function fillVehicle(user: ReturnType<typeof userEvent.setup>) {
 describe("SurveyForm", () => {
   beforeEach(() => {
     decodeVinMock.mockReset();
+    localStorage.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) })
@@ -96,6 +98,7 @@ describe("SurveyForm", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    localStorage.clear();
   });
 
   it("renders step 1 fields on initial render, with no address field", () => {
@@ -831,5 +834,160 @@ describe("SurveyForm", () => {
     await waitFor(() =>
       expect(screen.getByText("Thank you!")).toBeInTheDocument()
     );
+  });
+
+  describe("save & resume", () => {
+    const draftPrimaryDriver = {
+      firstName: "Resumed",
+      lastName: "User",
+      address: "456 Oak Ave",
+      email: "resumed@example.com",
+      phone: "(555) 987-6543",
+    };
+    const draftDrivers = [
+      {
+        fullName: "",
+        relationship: "",
+        dateOfBirth: "1990-01-01",
+        licenseState: "California",
+        licenseNumber: "D123",
+        yearsLicensed: "5+" as const,
+      },
+    ];
+    const draftVehicles = [
+      { vin: "", year: "2020", make: "Honda", model: "Accord", coverage: "Basic" as const },
+    ];
+
+    it("shows no resume dialog and renders step 1 immediately when there is no saved draft", () => {
+      render(<SurveyForm businessId="test-business" />);
+
+      expect(screen.queryByRole("dialog", { name: /resume/i })).not.toBeInTheDocument();
+      expect(screen.getByLabelText("First name")).toBeInTheDocument();
+    });
+
+    it("shows a blocking resume dialog when a saved draft exists, hiding the form fields underneath", () => {
+      saveDraft("test-business", {
+        step: 1,
+        primaryDriver: draftPrimaryDriver,
+        acceptedTerms: true,
+        drivers: draftDrivers,
+        vehicles: draftVehicles,
+      });
+
+      render(<SurveyForm businessId="test-business" />);
+
+      expect(screen.getByRole("dialog", { name: /resume/i })).toBeInTheDocument();
+      expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
+    });
+
+    it("does not show the dialog, and silently drops the draft, once it is older than 7 days", () => {
+      saveDraft("test-business", {
+        step: 1,
+        primaryDriver: draftPrimaryDriver,
+        acceptedTerms: true,
+        drivers: draftDrivers,
+        vehicles: draftVehicles,
+      });
+      const key = "quotescan:survey-draft:test-business";
+      const stored = JSON.parse(localStorage.getItem(key)!);
+      stored.savedAt = Date.now() - 8 * 24 * 60 * 60 * 1000;
+      localStorage.setItem(key, JSON.stringify(stored));
+
+      render(<SurveyForm businessId="test-business" />);
+
+      expect(screen.queryByRole("dialog", { name: /resume/i })).not.toBeInTheDocument();
+      expect(screen.getByLabelText("First name")).toBeInTheDocument();
+    });
+
+    it("Resume hydrates step 1 field values from the draft", async () => {
+      const user = userEvent.setup();
+      saveDraft("test-business", {
+        step: 1,
+        primaryDriver: draftPrimaryDriver,
+        acceptedTerms: true,
+        drivers: draftDrivers,
+        vehicles: draftVehicles,
+      });
+      render(<SurveyForm businessId="test-business" />);
+
+      await user.click(screen.getByRole("button", { name: /resume/i }));
+
+      expect(screen.getByLabelText("First name")).toHaveValue("Resumed");
+      expect(screen.getByLabelText("Email")).toHaveValue("resumed@example.com");
+    });
+
+    it("Resume hydrates the saved step, jumping straight to step 3", async () => {
+      const user = userEvent.setup();
+      saveDraft("test-business", {
+        step: 3,
+        primaryDriver: draftPrimaryDriver,
+        acceptedTerms: true,
+        drivers: draftDrivers,
+        vehicles: draftVehicles,
+      });
+      render(<SurveyForm businessId="test-business" />);
+
+      await user.click(screen.getByRole("button", { name: /resume/i }));
+
+      expect(screen.getByLabelText("Make")).toHaveValue("Honda");
+      expect(screen.queryByLabelText("First name")).not.toBeInTheDocument();
+    });
+
+    it("Start Over clears the stored draft and shows an empty step 1", async () => {
+      const user = userEvent.setup();
+      saveDraft("test-business", {
+        step: 2,
+        primaryDriver: draftPrimaryDriver,
+        acceptedTerms: true,
+        drivers: draftDrivers,
+        vehicles: draftVehicles,
+      });
+      render(<SurveyForm businessId="test-business" />);
+
+      await user.click(screen.getByRole("button", { name: /start over/i }));
+
+      expect(screen.getByLabelText("First name")).toHaveValue("");
+      expect(loadDraft("test-business")).toBeNull();
+    });
+
+    it("autosaves progress as the user fills in fields and moves between steps", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+
+      await goToStep2(user);
+
+      await waitFor(() => {
+        const draft = loadDraft("test-business");
+        expect(draft?.step).toBe(2);
+        expect(draft?.primaryDriver.firstName).toBe("Jane");
+      });
+    });
+
+    it("debounces autosave so a keystroke doesn't write immediately", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+
+      await user.type(screen.getByLabelText("First name"), "Jane");
+
+      expect(loadDraft("test-business")).toBeNull();
+
+      await waitFor(() =>
+        expect(loadDraft("test-business")?.primaryDriver.firstName).toBe("Jane")
+      );
+    });
+
+    it("clears the saved draft once the form is submitted successfully", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep3(user);
+      await fillVehicle(user);
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await waitFor(() =>
+        expect(screen.getByText("Thank you!")).toBeInTheDocument()
+      );
+      expect(loadDraft("test-business")).toBeNull();
+    });
   });
 });

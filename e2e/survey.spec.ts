@@ -354,3 +354,72 @@ test("reports a missing address first and outlines it in red", async ({
     /border-red-400/
   );
 });
+
+test.describe("save & resume", () => {
+  test("reloading with a saved draft does not trigger a hydration mismatch", async ({
+    page,
+  }) => {
+    await page.goto(QUOTE);
+    await fillStep1(page);
+    await page.waitForFunction(() =>
+      localStorage.getItem("quotescan:survey-draft:joes-auto-repair") !== null
+    );
+
+    const consoleErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: /resume/i })).toBeVisible();
+
+    expect(consoleErrors.filter((e) => /hydration/i.test(e))).toEqual([]);
+  });
+
+  test("reloading shows a resume dialog, and Resume restores previously entered fields", async ({
+    page,
+  }) => {
+    await page.goto(QUOTE);
+    await fillStep1(page);
+    await page.getByPlaceholder(/street address/i).fill("123 Main St, Springfield, IL");
+
+    // Autosave is debounced — wait for it to actually land before reloading.
+    await page.waitForFunction(() =>
+      localStorage.getItem("quotescan:survey-draft:joes-auto-repair") !== null
+    );
+
+    await page.reload();
+
+    const dialog = page.getByRole("dialog", { name: /resume/i });
+    await expect(dialog).toBeVisible();
+    await expect(page.getByLabel("First name")).not.toBeVisible();
+
+    await dialog.getByRole("button", { name: "Resume" }).click();
+
+    await expect(page.getByPlaceholder(/street address/i)).toHaveValue(
+      "123 Main St, Springfield, IL"
+    );
+  });
+
+  test("Start Over clears the draft, so a later reload shows no dialog and an empty form", async ({
+    page,
+  }) => {
+    await page.goto(QUOTE);
+    await fillStep1(page);
+
+    await page.waitForFunction(() =>
+      localStorage.getItem("quotescan:survey-draft:joes-auto-repair") !== null
+    );
+
+    await page.reload();
+    const dialog = page.getByRole("dialog", { name: /resume/i });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: /start over/i }).click();
+
+    await expect(page.getByLabel("First name")).toHaveValue("");
+
+    await page.reload();
+    await expect(page.getByRole("dialog", { name: /resume/i })).toBeHidden();
+    await expect(page.getByLabel("First name")).toBeVisible();
+  });
+});

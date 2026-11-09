@@ -1,11 +1,13 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import AddressField from "./AddressField";
 import DateOfBirthSelect from "./DateOfBirthSelect";
 import InfoModal, { type InfoModalHandle } from "./InfoModal";
 import MakeCombobox from "./MakeCombobox";
+import SurveyDraftDialog from "./SurveyDraftDialog";
 import { decodeVin } from "@/lib/decode-vin";
+import { clearDraft, loadDraft, saveDraft } from "@/lib/survey-draft";
 import {
   INTERNATIONAL_LICENSE_PATTERN,
   LICENSE_NUMBER_PATTERN,
@@ -79,7 +81,37 @@ function friendlyMessage(target: HTMLInputElement | HTMLSelectElement): string {
 
 class SubmitError extends Error {}
 
+function subscribeNever() {
+  return () => {};
+}
+function getHasHydratedSnapshot() {
+  return true;
+}
+function getServerHasHydratedSnapshot() {
+  return false;
+}
+
 export default function SurveyForm({ businessId }: { businessId: string }) {
+  // localStorage doesn't exist during SSR, so the draft can only be checked
+  // client-side. useSyncExternalStore (with a server snapshot of `false`) is
+  // the mechanism React provides for exactly this "value differs between
+  // server and client" case: the server and the client's pre-hydration
+  // render both see hasHydrated=false (nothing to flash), and immediately
+  // after hydration completes, React switches to the real client value on
+  // its own — no manual setState-in-an-effect required.
+  const hasHydrated = useSyncExternalStore(
+    subscribeNever,
+    getHasHydratedSnapshot,
+    getServerHasHydratedSnapshot
+  );
+  const pendingDraft = useMemo(
+    () => (hasHydrated ? loadDraft(businessId) : null),
+    [hasHydrated, businessId]
+  );
+  const [draftDecided, setDraftDecided] = useState(false);
+  // No draft to decide on means there's nothing to block the form with.
+  const draftResolved = pendingDraft === null || draftDecided;
+
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -103,6 +135,42 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   const termsModalRef = useRef<InfoModalHandle>(null);
   const [drivers, setDrivers] = useState<Driver[]>([{ ...EMPTY_DRIVER }]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([{ ...EMPTY_VEHICLE }]);
+
+  // Skips the one autosave that would otherwise fire the instant the resume
+  // dialog is dismissed (Resume: redundant with the draft already on disk;
+  // Start Over: would immediately re-persist the blank state we just cleared).
+  const skipNextAutosaveRef = useRef(false);
+
+  function handleResumeDraft() {
+    if (!pendingDraft) return;
+    setStep(pendingDraft.step);
+    setPrimaryDriver(pendingDraft.primaryDriver);
+    setAcceptedTerms(pendingDraft.acceptedTerms);
+    setDrivers(pendingDraft.drivers);
+    setVehicles(pendingDraft.vehicles);
+    skipNextAutosaveRef.current = true;
+    setDraftDecided(true);
+  }
+
+  function handleStartOverDraft() {
+    clearDraft(businessId);
+    skipNextAutosaveRef.current = true;
+    setDraftDecided(true);
+  }
+
+  // Guarded on draftResolved so we never overwrite the stored draft with the
+  // form's blank initial state while the resume dialog is still pending.
+  useEffect(() => {
+    if (!draftResolved || submitted) return;
+    if (skipNextAutosaveRef.current) {
+      skipNextAutosaveRef.current = false;
+      return;
+    }
+    const timeoutId = setTimeout(() => {
+      saveDraft(businessId, { step, primaryDriver, acceptedTerms, drivers, vehicles });
+    }, 400);
+    return () => clearTimeout(timeoutId);
+  }, [draftResolved, submitted, step, primaryDriver, acceptedTerms, drivers, vehicles, businessId]);
 
   function updateDriver(index: number, patch: Partial<Driver>) {
     setDrivers((prev) =>
@@ -202,6 +270,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
         );
       }
       setSubmitted(true);
+      clearDraft(businessId);
     } catch (err) {
       setError(
         err instanceof SubmitError
@@ -211,6 +280,20 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (!hasHydrated) {
+    return null;
+  }
+
+  if (!draftResolved) {
+    return (
+      <SurveyDraftDialog
+        open
+        onResume={handleResumeDraft}
+        onStartOver={handleStartOverDraft}
+      />
+    );
   }
 
   if (submitted) {
