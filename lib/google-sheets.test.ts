@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { google } from "googleapis";
 import type { LeadRow } from "@/lib/google-sheets";
 
 const getSpreadsheetMock = vi.fn();
@@ -66,6 +67,27 @@ describe("recordLead", () => {
     process.env = { ...originalEnv };
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  // gaxios (used by googleapis/google-auth-library) falls back to importing
+  // `node-fetch` whenever `typeof window === "undefined"` -- true in the
+  // Cloudflare Workers runtime. That fallback's gzip auto-decompression
+  // doesn't work there, so Google's (gzip-compressed) responses came back
+  // as raw compressed bytes, corrupting every Sheets API call in
+  // production. Passing the native global `fetch` as the JWT client's
+  // transporter fetch implementation makes gaxios use it directly instead.
+  it("configures the JWT auth client to use the native fetch implementation", async () => {
+    const { recordLead } = await import("./google-sheets");
+
+    await recordLead(lead);
+
+    expect(google.auth.JWT).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transporterOptions: expect.objectContaining({
+          fetchImplementation: fetch,
+        }),
+      })
+    );
   });
 
   it("throws when required env vars are missing", async () => {

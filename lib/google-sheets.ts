@@ -69,6 +69,12 @@ function getSheetsClient(): sheets_v4.Sheets {
     email,
     key: privateKey,
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
+    // gaxios falls back to importing `node-fetch` whenever there's no
+    // `window` global -- true in the Cloudflare Workers runtime. Its gzip
+    // auto-decompression doesn't work there, so Google's (gzip-compressed)
+    // responses came back as raw compressed bytes. The native global
+    // `fetch` decompresses correctly, so use it directly instead.
+    transporterOptions: { fetchImplementation: fetch },
   });
 
   return google.sheets({ version: "v4", auth });
