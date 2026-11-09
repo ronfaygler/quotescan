@@ -13,6 +13,12 @@
   "vars": {
     "GOOGLE_SERVICE_ACCOUNT_EMAIL": "new-leads@quotescan-509210.iam.gserviceaccount.com"
   },
+  "observability": {
+    "logs": {
+      "enabled": false,
+      "invocation_logs": true
+    }
+  },
   "assets": {
     "directory": "dist/client",
     "not_found_handling": "none",
