@@ -5,6 +5,24 @@ import { formatSurveyEmail } from "@/lib/format-email";
 import { recordLead } from "@/lib/google-sheets";
 import type { SurveyPayload } from "@/lib/survey-types";
 
+// Cloudflare's structured logging has been observed to drop an Error
+// object's own .message when it's passed to console.error directly (only
+// the stack trace survives), which hid the real cause of Google Sheets
+// failures in production. Logging a plain string built from the error's
+// own fields — including the Google API's response body, where the actual
+// reason (e.g. a permission error) usually lives — keeps that information
+// visible regardless of how the platform serializes Error instances.
+function describeSheetError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const responseData = (error as { response?: { data?: unknown } }).response?.data;
+  return JSON.stringify({
+    name: error.name,
+    message: error.message,
+    responseData,
+    stack: error.stack,
+  });
+}
+
 function isValidPayload(body: unknown): body is SurveyPayload {
   if (typeof body !== "object" || body === null) return false;
   const p = body as Partial<SurveyPayload>;
@@ -61,7 +79,10 @@ export async function POST(request: Request) {
       company: businessName,
     });
   } catch (sheetError) {
-    console.error("Failed to record lead in Google Sheet:", sheetError);
+    console.error(
+      "Failed to record lead in Google Sheet:",
+      describeSheetError(sheetError)
+    );
   }
 
   return NextResponse.json({ ok: true });

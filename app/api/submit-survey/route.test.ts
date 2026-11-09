@@ -248,7 +248,29 @@ describe("POST /api/submit-survey", () => {
     expect(json).toEqual({ ok: true });
     expect(console.error).toHaveBeenCalledWith(
       "Failed to record lead in Google Sheet:",
-      expect.any(Error)
+      expect.stringContaining("sheets unavailable")
+    );
+  });
+
+  // Cloudflare's structured logging has been observed to drop an Error
+  // object's own .message when it's logged directly (only the stack
+  // survives), which hid the real cause of Google Sheets failures in
+  // production. Logging a plain string built from the error's own fields
+  // keeps that information visible regardless of how the platform
+  // serializes Error instances.
+  it("includes the Google API's response body in the logged sheet error, when present", async () => {
+    const sheetError = Object.assign(new Error(""), {
+      response: { data: { error: { message: "The caller does not have permission" } } },
+    });
+    recordLeadMock.mockRejectedValue(sheetError);
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(200);
+    expect(console.error).toHaveBeenCalledWith(
+      "Failed to record lead in Google Sheet:",
+      expect.stringContaining("The caller does not have permission")
     );
   });
 });
