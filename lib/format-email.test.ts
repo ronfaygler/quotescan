@@ -11,6 +11,8 @@ const basePayload: SurveyPayload = {
     email: "jane@example.com",
     phone: "(555) 123-4567",
   },
+  acceptedTerms: true,
+  termsVersion: "2026-11-09",
   drivers: [
     {
       fullName: "",
@@ -56,6 +58,12 @@ describe("formatSurveyEmail", () => {
     expect(email).toContain("Address: 123 Main St, Springfield, IL, 62704");
     expect(email).toContain("Email: jane@example.com");
     expect(email).toContain("Phone: (555) 123-4567");
+  });
+
+  it("records which terms of use version the lead accepted", () => {
+    const email = formatSurveyEmail(basePayload, "Test Business");
+
+    expect(email).toContain("Accepted terms of use (v2026-11-09)");
   });
 
   it("labels the first driver as the primary driver using the primary driver's name", () => {

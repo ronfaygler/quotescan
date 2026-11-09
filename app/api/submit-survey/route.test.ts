@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SurveyPayload } from "@/lib/survey-types";
+import { TERMS_VERSION } from "@/lib/terms-of-service";
 
 const sendMock = vi.fn();
 const recordLeadMock = vi.fn();
@@ -25,6 +26,8 @@ const validPayload: SurveyPayload = {
     email: "jane@example.com",
     phone: "(555) 123-4567",
   },
+  acceptedTerms: true,
+  termsVersion: TERMS_VERSION,
   drivers: [
     {
       fullName: "",
@@ -102,6 +105,29 @@ describe("POST /api/submit-survey", () => {
     );
 
     expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when the terms of use were not accepted", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(
+      makeRequest({ ...validPayload, acceptedTerms: false })
+    );
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json).toEqual({ error: "Terms of use must be accepted" });
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when acceptedTerms is missing", async () => {
+    const { POST } = await import("./route");
+    const { acceptedTerms, ...rest } = validPayload;
+
+    const res = await POST(makeRequest(rest));
+
+    expect(res.status).toBe(400);
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it("returns 500 when RESEND_API_KEY is missing", async () => {

@@ -63,6 +63,8 @@ export interface Vehicle {
 export interface SurveyPayload {
   businessId: string;
   primaryDriver: PrimaryDriverInfo;
+  acceptedTerms: boolean;
+  termsVersion: string;
   drivers: Driver[];
   vehicles: Vehicle[];
 }

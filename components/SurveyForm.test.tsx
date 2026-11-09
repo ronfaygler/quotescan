@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import SurveyForm from "./SurveyForm";
 import { decodeVin } from "@/lib/decode-vin";
 import { COVERAGE_DESCRIPTIONS, COVERAGE_OPTIONS } from "@/lib/survey-types";
+import { TERMS_VERSION } from "@/lib/terms-of-service";
 
 vi.mock("@/lib/decode-vin", () => ({
   decodeVin: vi.fn(),
@@ -42,7 +43,7 @@ async function fillStep1(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Last name"), "Doe");
   await user.type(screen.getByLabelText("Email"), "jane@example.com");
   await user.type(screen.getByLabelText("Phone"), "5551234567");
-  await user.click(screen.getByLabelText(/תנאי השימוש/));
+  await user.click(screen.getByLabelText(/I agree to the Terms of Use/));
 }
 
 async function goToStep2(user: ReturnType<typeof userEvent.setup>) {
@@ -104,10 +105,45 @@ describe("SurveyForm", () => {
     expect(screen.getByLabelText("Last name")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByLabelText("Phone")).toBeInTheDocument();
-    expect(screen.getByLabelText(/תנאי השימוש/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/I agree to the Terms of Use/)).toBeInTheDocument();
     expect(
       screen.queryByPlaceholderText(/street address/i)
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the terms of use text in a modal without checking the box", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+
+    await user.click(screen.getByRole("button", { name: /view terms of use/i }));
+
+    expect(
+      screen.getByRole("dialog", { name: /terms of use/i })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/I agree to the Terms of Use/)).not.toBeChecked();
+  });
+
+  it("also opens the terms of use modal when the blue link text itself is clicked", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+
+    await user.click(screen.getByRole("button", { name: "Terms of Use" }));
+
+    expect(
+      screen.getByRole("dialog", { name: /terms of use/i })
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/I agree to the Terms of Use/)).not.toBeChecked();
+  });
+
+  it("renders the terms of use modal about 50% wider than a standard info modal", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+
+    await user.click(screen.getByRole("button", { name: "Terms of Use" }));
+
+    expect(screen.getByRole("dialog", { name: /terms of use/i })).toHaveClass(
+      "max-w-xl"
+    );
   });
 
   it("disables the Back button on step 1", () => {
@@ -157,7 +193,7 @@ describe("SurveyForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Next" }));
 
-    expect(screen.getByText(/תנאי השימוש is required\./)).toBeInTheDocument();
+    expect(screen.getByText(/Terms of Use is required\./)).toBeInTheDocument();
     expect(screen.queryByLabelText("Date of birth")).not.toBeInTheDocument();
   });
 
@@ -633,7 +669,7 @@ describe("SurveyForm", () => {
       await user.type(screen.getByLabelText("Last name"), "Doe");
       await user.type(screen.getByLabelText("Email"), "jane@example.com");
       await user.type(screen.getByLabelText("Phone"), "5551234567");
-      await user.click(screen.getByLabelText(/תנאי השימוש/));
+      await user.click(screen.getByLabelText(/I agree to the Terms of Use/));
 
       await user.click(screen.getByRole("button", { name: "Next" }));
 
@@ -687,6 +723,8 @@ describe("SurveyForm", () => {
     expect(body.primaryDriver.phone).toBe("(555) 123-4567");
     expect(body.primaryDriver.address).toBe("123 Main St");
     expect(body.vehicles[0].vin).toBe("1HGCM82633A004352");
+    expect(body.acceptedTerms).toBe(true);
+    expect(body.termsVersion).toBe(TERMS_VERSION);
   });
 
   it("shows the server's specific error message when submission fails", async () => {

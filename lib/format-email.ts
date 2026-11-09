@@ -13,6 +13,7 @@ export function formatSurveyEmail(payload: SurveyPayload, businessName: string):
   lines.push(`Address: ${primaryDriver.address}`);
   lines.push(`Email: ${primaryDriver.email}`);
   lines.push(`Phone: ${primaryDriver.phone}`);
+  lines.push(`Accepted terms of use (v${payload.termsVersion})`);
   lines.push("");
 
   lines.push("--- Drivers ---");

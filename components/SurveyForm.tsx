@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import AddressField from "./AddressField";
 import DateOfBirthSelect from "./DateOfBirthSelect";
-import InfoModal from "./InfoModal";
+import InfoModal, { type InfoModalHandle } from "./InfoModal";
 import MakeCombobox from "./MakeCombobox";
 import { decodeVin } from "@/lib/decode-vin";
 import {
@@ -16,6 +16,7 @@ import {
   normalizeLicenseNumber,
 } from "@/lib/form-validation";
 import { INTERNATIONAL, LICENSE_STATE_OPTIONS } from "@/lib/us-states";
+import { TERMS_SECTIONS, TERMS_VERSION } from "@/lib/terms-of-service";
 import { findMake } from "@/lib/vehicle-makes";
 import {
   COVERAGE_DESCRIPTIONS,
@@ -99,6 +100,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     phone: "",
   });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const termsModalRef = useRef<InfoModalHandle>(null);
   const [drivers, setDrivers] = useState<Driver[]>([{ ...EMPTY_DRIVER }]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([{ ...EMPTY_VEHICLE }]);
 
@@ -178,7 +180,14 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   async function handleSubmit() {
     setSubmitting(true);
     setError(null);
-    const payload: SurveyPayload = { businessId, primaryDriver, drivers, vehicles };
+    const payload: SurveyPayload = {
+      businessId,
+      primaryDriver,
+      acceptedTerms,
+      termsVersion: TERMS_VERSION,
+      drivers,
+      vehicles,
+    };
     try {
       const res = await fetch("/api/submit-survey", {
         method: "POST",
@@ -298,11 +307,41 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               className="mt-1 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
             />
             <label htmlFor="acceptTerms" className="text-sm text-zinc-700">
-              אני מסכים/ה{" "}
-              <span className="font-medium text-indigo-700">
-                לתנאי השימוש
+              I agree to the{" "}
+              <span
+                role="button"
+                tabIndex={0}
+                onClick={(e) => {
+                  e.preventDefault();
+                  termsModalRef.current?.open();
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" && e.key !== " ") return;
+                  e.preventDefault();
+                  termsModalRef.current?.open();
+                }}
+                className="cursor-pointer font-medium text-indigo-700 underline-offset-2 hover:underline"
+              >
+                Terms of Use
               </span>
             </label>
+            <InfoModal
+              ref={termsModalRef}
+              label="View Terms of Use"
+              title="Terms of Use"
+              widthClassName="max-w-xl"
+            >
+              <div className="space-y-3">
+                {TERMS_SECTIONS.map((section) => (
+                  <div key={section.heading}>
+                    <h3 className="font-semibold text-zinc-900">
+                      {section.heading}
+                    </h3>
+                    <p>{section.body}</p>
+                  </div>
+                ))}
+              </div>
+            </InfoModal>
           </div>
         </div>
       )}

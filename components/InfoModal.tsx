@@ -1,20 +1,34 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
-export default function InfoModal({
-  label,
-  title,
-  children,
-}: {
-  label: string;
-  title: string;
-  children: ReactNode;
-}) {
+export interface InfoModalHandle {
+  open: () => void;
+}
+
+const InfoModal = forwardRef<
+  InfoModalHandle,
+  {
+    label: string;
+    title: string;
+    widthClassName?: string;
+    children: ReactNode;
+  }
+>(function InfoModal({ label, title, widthClassName = "max-w-sm", children }, ref) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
+
+  useImperativeHandle(ref, () => ({ open: () => setOpen(true) }));
 
   function close() {
     setOpen(false);
@@ -55,7 +69,7 @@ export default function InfoModal({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="max-h-full w-full max-w-sm overflow-y-auto rounded-xl bg-white p-5 shadow-xl"
+            className={`max-h-full w-full ${widthClassName} overflow-y-auto rounded-xl bg-white p-5 shadow-xl`}
           >
             <div className="mb-3 flex items-start justify-between gap-4">
               <h2 id={titleId} className="text-base font-semibold text-zinc-900">
@@ -77,4 +91,6 @@ export default function InfoModal({
       )}
     </>
   );
-}
+});
+
+export default InfoModal;

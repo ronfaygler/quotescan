@@ -12,7 +12,7 @@ async function fillStep1(page: Page) {
   await page.getByLabel("Last name").fill("Doe");
   await page.getByLabel("Email").fill("jane@example.com");
   await page.getByLabel("Phone").fill("5551234567");
-  await page.getByLabel(/תנאי השימוש/).check();
+  await page.getByLabel(/I agree to the Terms of Use/).check();
   await page.getByRole("button", { name: "Next", exact: true }).click();
 }
 
@@ -74,7 +74,7 @@ test.describe("field validation in a real browser", () => {
     await page.getByLabel("Last name").fill("Doe");
     await page.getByLabel("Email").fill("jane@example.com");
     await page.getByLabel("Phone").fill("5551234567");
-    await page.getByLabel(/תנאי השימוש/).check();
+    await page.getByLabel(/I agree to the Terms of Use/).check();
 
     await expectNextBlockedWith(page, "Enter a valid first name.");
   });

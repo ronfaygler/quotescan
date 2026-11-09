@@ -11,6 +11,7 @@ function isValidPayload(body: unknown): body is SurveyPayload {
   return (
     typeof p.businessId === "string" &&
     !!p.primaryDriver &&
+    typeof p.termsVersion === "string" &&
     Array.isArray(p.drivers) &&
     Array.isArray(p.vehicles)
   );
@@ -21,6 +22,13 @@ export async function POST(request: Request) {
 
   if (!isValidPayload(body)) {
     return NextResponse.json({ error: "Invalid submission" }, { status: 400 });
+  }
+
+  if (body.acceptedTerms !== true) {
+    return NextResponse.json(
+      { error: "Terms of use must be accepted" },
+      { status: 400 }
+    );
   }
 
   const businessName = getBusinessName(body.businessId) ?? body.businessId;
