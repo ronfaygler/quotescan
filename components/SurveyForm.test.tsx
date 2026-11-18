@@ -300,6 +300,14 @@ describe("SurveyForm", () => {
     expect(screen.getByText("Jane Doe (you)")).toBeInTheDocument();
   });
 
+  it("notes that the address must be in the USA", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+
+    expect(screen.getByText(/addresses in the usa/i)).toBeInTheDocument();
+  });
+
   it("offers a 'less than 1' years-licensed option", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
@@ -308,6 +316,16 @@ describe("SurveyForm", () => {
     await user.selectOptions(screen.getByLabelText("Years licensed"), "<1");
 
     expect(screen.getByLabelText("Years licensed")).toHaveValue("<1");
+  });
+
+  it("offers birth years back to 1900", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+
+    const years = within(screen.getByLabelText("Year")).getAllByRole("option");
+
+    expect(years[years.length - 1]).toHaveValue("1900");
   });
 
   it("adds and removes an additional driver on step 2", async () => {
@@ -507,13 +525,16 @@ describe("SurveyForm", () => {
       await user.click(screen.getByRole("button", { name: "Submit" }));
     }
 
-    it("rejects a vehicle year outside 1900 to next year", async () => {
+    it("rejects a vehicle year outside 1900 to next year, explaining the valid range", async () => {
       const user = userEvent.setup();
       render(<SurveyForm businessId="test-business" />);
+      const nextYear = new Date().getFullYear() + 1;
 
       await submitVehicle(user, { year: "356" });
 
-      expect(screen.getByText("Enter a valid year.")).toBeInTheDocument();
+      expect(
+        screen.getByText(`Enter a valid year (1900–${nextYear}).`)
+      ).toBeInTheDocument();
       expect(screen.queryByText("Thank you!")).not.toBeInTheDocument();
     });
 
@@ -669,6 +690,20 @@ describe("SurveyForm", () => {
       const user = userEvent.setup();
       render(<SurveyForm businessId="test-business" />);
       await user.type(screen.getByLabelText("First name"), "J4ne");
+      await user.type(screen.getByLabelText("Last name"), "Doe");
+      await user.type(screen.getByLabelText("Email"), "jane@example.com");
+      await user.type(screen.getByLabelText("Phone"), "5551234567");
+      await user.click(screen.getByLabelText(/I agree to the Terms of Use/));
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Enter a valid first name.")).toBeInTheDocument();
+    });
+
+    it("rejects a first or last name shorter than 2 characters", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await user.type(screen.getByLabelText("First name"), "J");
       await user.type(screen.getByLabelText("Last name"), "Doe");
       await user.type(screen.getByLabelText("Email"), "jane@example.com");
       await user.type(screen.getByLabelText("Phone"), "5551234567");

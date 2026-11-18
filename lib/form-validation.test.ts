@@ -95,6 +95,10 @@ describe("PERSON_NAME_PATTERN", () => {
       expect(matches(PERSON_NAME_PATTERN, name)).toBe(false);
     }
   });
+
+  it("rejects a single character", () => {
+    expect(matches(PERSON_NAME_PATTERN, "J")).toBe(false);
+  });
 });
 
 describe("VEHICLE_TEXT_PATTERN", () => {

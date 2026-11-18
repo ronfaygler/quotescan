@@ -17,7 +17,7 @@ export default function HeroSection({
   return (
     <section
       data-testid="hero-section"
-      className="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-4 pb-[22svh] pt-24 text-center"
+      className="relative flex min-h-[70svh] flex-col items-center justify-center overflow-hidden px-4 pb-[10svh] pt-24 text-center sm:min-h-svh sm:pb-[22svh]"
     >
       <Image
         src="/background.jpg"
@@ -25,7 +25,7 @@ export default function HeroSection({
         fill
         priority
         sizes="100vw"
-        className="object-cover"
+        className="object-cover object-[75%_center] sm:object-center"
       />
       <div className="absolute inset-0 bg-gradient-to-b from-indigo-950/80 via-indigo-950/60 to-indigo-950/80" />
 

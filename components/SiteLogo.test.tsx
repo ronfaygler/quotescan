@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { usePathname } from "next/navigation";
 import SiteLogo from "./SiteLogo";
 
@@ -10,38 +11,99 @@ vi.mock("next/navigation", () => ({
 function renderAt(pathname: string) {
   vi.mocked(usePathname).mockReturnValue(pathname);
   render(<SiteLogo />);
-  return screen.getByRole("link", { name: "Home" });
 }
 
 describe("SiteLogo", () => {
   it("shows the logo image", () => {
-    const link = renderAt("/");
+    renderAt("/");
+    const button = screen.getByRole("button", { name: "Back to top" });
 
-    expect(link.querySelector("img")).toHaveAttribute(
+    expect(button.querySelector("img")).toHaveAttribute(
       "src",
       expect.stringContaining("logo.jpg")
     );
   });
 
-  it("links to the site home page from the root page", () => {
-    expect(renderAt("/")).toHaveAttribute("href", "/");
+  it("centers and scales the logo to fit inside the circular frame", () => {
+    renderAt("/");
+    const button = screen.getByRole("button", { name: "Back to top" });
+
+    expect(button.querySelector("img")).toHaveClass(
+      "object-contain",
+      "object-center"
+    );
+  });
+
+  it("has no background behind the logo", () => {
+    renderAt("/");
+    const button = screen.getByRole("button", { name: "Back to top" });
+
+    expect(button.className).not.toContain("bg-white");
+  });
+
+  it("looks pressable on hover", () => {
+    renderAt("/");
+    const button = screen.getByRole("button", { name: "Back to top" });
+
+    expect(button.className).toContain("cursor-pointer");
+    expect(button.className).toContain("active:scale-95");
+  });
+
+  it("scrolls the page to the top when pressed on the main page", async () => {
+    const user = userEvent.setup();
+    window.scrollTo = vi.fn();
+    renderAt("/");
+
+    await user.click(screen.getByRole("button", { name: "Back to top" }));
+
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+  });
+
+  it("stays fixed in the viewport on the main page", () => {
+    renderAt("/");
+    const button = screen.getByRole("button", { name: "Back to top" });
+
+    expect(button.className).toContain("fixed");
+    expect(button.className).not.toContain("absolute");
+  });
+
+  it("scrolls away with the page content on the quote form page", () => {
+    renderAt("/survey/joes-auto-repair/quote");
+    const link = screen.getByRole("link", { name: "Home" });
+
+    expect(link.className).toContain("absolute");
+    expect(link.className).not.toContain("fixed");
+  });
+
+  it("scrolls away with the page content on a business landing page", () => {
+    renderAt("/survey/joes-auto-repair");
+    const link = screen.getByRole("link", { name: "Home" });
+
+    expect(link.className).toContain("absolute");
+    expect(link.className).not.toContain("fixed");
   });
 
   it("links to the referring business's landing page from its quote form", () => {
-    expect(renderAt("/survey/joes-auto-repair/quote")).toHaveAttribute(
+    renderAt("/survey/joes-auto-repair/quote");
+
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
       "href",
       "/survey/joes-auto-repair"
     );
   });
 
   it("links to the business landing page from the landing page itself", () => {
-    expect(renderAt("/survey/joes-auto-repair")).toHaveAttribute(
+    renderAt("/survey/joes-auto-repair");
+
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
       "href",
       "/survey/joes-auto-repair"
     );
   });
 
-  it("falls back to the site home page for an unknown business slug", () => {
-    expect(renderAt("/survey/not-a-real-business")).toHaveAttribute("href", "/");
+  it("falls back to the main page for an unknown business slug", () => {
+    renderAt("/survey/not-a-real-business");
+
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
   });
 });

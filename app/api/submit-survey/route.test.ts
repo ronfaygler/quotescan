@@ -162,7 +162,7 @@ describe("POST /api/submit-survey", () => {
     expect(sendMock).toHaveBeenCalledTimes(1);
     const call = sendMock.mock.calls[0][0];
     expect(call.to).toBe("dest@example.com");
-    expect(call.subject).toBe("New lead from Test Business");
+    expect(call.subject).toBe("New lead: Jane Doe (Test Business)");
     expect(call.text).toContain("New lead referred by: Test Business");
   });
 
@@ -175,7 +175,7 @@ describe("POST /api/submit-survey", () => {
 
     expect(res.status).toBe(200);
     const call = sendMock.mock.calls[0][0];
-    expect(call.subject).toBe("New lead from unknown-slug");
+    expect(call.subject).toBe("New lead: Jane Doe (unknown-slug)");
   });
 
   it("uses the default from-address when RESEND_FROM_EMAIL is not set", async () => {

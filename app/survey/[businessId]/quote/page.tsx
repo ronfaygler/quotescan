@@ -14,7 +14,7 @@ export default async function SurveyPage({
   if (!businessName) notFound();
 
   return (
-    <div className="flex flex-1 flex-col items-center bg-gradient-to-b from-indigo-50 via-white to-white px-4 pb-8 pt-24 sm:pt-28">
+    <div className="flex flex-1 flex-col items-center bg-gradient-to-b from-indigo-50 via-white to-white px-4 pb-8 pt-24 sm:pt-32">
       <div className="w-full max-w-lg">
         <Link
           href={`/survey/${businessId}`}

@@ -76,6 +76,10 @@ function friendlyMessage(target: HTMLInputElement | HTMLSelectElement): string {
     .split(" ")
     .map((w) => (w === w.toUpperCase() ? w : w.toLowerCase()))
     .join(" ");
+  if (/^vehicle-\d+-year$/.test(target.id)) {
+    const maxYear = new Date().getFullYear() + 1;
+    return `Enter a valid ${inSentence} (1900–${maxYear}).`;
+  }
   return `Enter a valid ${inSentence}.`;
 }
 
@@ -440,6 +444,9 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
               required
               invalid={showValidation && !primaryDriver.address.trim()}
             />
+            <p className="mt-1 text-xs text-zinc-500">
+              Addresses in the USA only.
+            </p>
           </div>
           {drivers.map((driver, i) => (
             <div key={i} className="rounded-lg border border-zinc-200 p-4 space-y-4">

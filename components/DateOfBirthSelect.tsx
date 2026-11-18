@@ -18,7 +18,11 @@ const MONTHS = [
 ] as const;
 
 const CURRENT_YEAR = new Date().getFullYear();
-const YEARS = Array.from({ length: 100 }, (_, i) => String(CURRENT_YEAR - i));
+const MIN_YEAR = 1900;
+const YEARS = Array.from(
+  { length: CURRENT_YEAR - MIN_YEAR + 1 },
+  (_, i) => String(CURRENT_YEAR - i)
+);
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, "0"));
 
 interface DateOfBirthSelectProps {

@@ -60,14 +60,12 @@ describe("Home", () => {
     expect(telLink).toHaveAttribute("href", "tel:+17477778977");
   });
 
-  it("shows a WhatsApp link to the company number", () => {
+  it("does not show a WhatsApp link", () => {
     render(<Home />);
 
-    const whatsappLink = screen.getByRole("link", { name: /whatsapp/i });
-    expect(whatsappLink).toHaveAttribute(
-      "href",
-      "https://wa.me/17477778977"
-    );
+    expect(
+      screen.queryByRole("link", { name: /whatsapp/i })
+    ).not.toBeInTheDocument();
   });
 
   it("shows the company's insurance license number in the footer", () => {

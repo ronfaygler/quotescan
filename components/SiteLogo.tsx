@@ -12,15 +12,39 @@ function homeHref(pathname: string): string {
   return slug && getBusinessName(slug) ? `/survey/${slug}` : "/";
 }
 
+const circleClassName =
+  "left-4 top-4 z-40 block h-20 w-20 cursor-pointer overflow-hidden rounded-full shadow-lg ring-1 ring-black/5 transition hover:scale-105 hover:shadow-xl active:scale-95 sm:left-6 sm:top-6 sm:h-24 sm:w-24";
+
+const logoImage = (
+  <Image
+    src="/logo.jpg"
+    alt="Home"
+    fill
+    sizes="96px"
+    className="object-contain object-center"
+    priority
+  />
+);
+
 export default function SiteLogo() {
   const pathname = usePathname();
 
+  if (pathname === "/") {
+    return (
+      <button
+        type="button"
+        aria-label="Back to top"
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        className={`fixed ${circleClassName}`}
+      >
+        {logoImage}
+      </button>
+    );
+  }
+
   return (
-    <Link
-      href={homeHref(pathname)}
-      className="fixed left-4 top-4 z-40 block h-14 w-14 overflow-hidden rounded-full bg-white shadow-lg ring-1 ring-black/5 transition hover:scale-105 sm:left-6 sm:top-6 sm:h-16 sm:w-16"
-    >
-      <Image src="/logo.jpg" alt="Home" width={128} height={128} priority />
+    <Link href={homeHref(pathname)} className={`absolute ${circleClassName}`}>
+      {logoImage}
     </Link>
   );
 }

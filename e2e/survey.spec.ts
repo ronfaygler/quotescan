@@ -104,7 +104,8 @@ test.describe("field validation in a real browser", () => {
     await page.getByLabel("Model", { exact: true }).fill("Accord");
     await page.getByLabel("Coverage", { exact: true }).selectOption("Basic");
     await submit.click();
-    await expect(page.getByText("Enter a valid year.")).toBeVisible();
+    const maxYear = new Date().getFullYear() + 1;
+    await expect(page.getByText(`Enter a valid year (1900–${maxYear}).`)).toBeVisible();
 
     await page.getByLabel("Year", { exact: true }).fill("2020");
     await submit.click();
@@ -131,21 +132,28 @@ test("hovering the coverage info button does not open the modal", async ({ page 
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-for (const path of ["/", QUOTE]) {
-  test(`logo stays pinned on screen after scrolling down ${path}`, async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 500 });
-    await page.goto(path);
-    const logo = page.getByRole("link", { name: "Home", exact: true });
-    const before = (await logo.boundingBox())!;
+test("logo stays pinned on screen after scrolling down the main page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 500 });
+  await page.goto("/");
+  const logo = page.getByRole("button", { name: "Back to top" });
+  const before = (await logo.boundingBox())!;
 
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
 
-    await expect(logo).toBeInViewport({ ratio: 1 });
-    const after = (await logo.boundingBox())!;
-    expect(after.y).toBeCloseTo(before.y, 0);
-  });
-}
+  await expect(logo).toBeInViewport({ ratio: 1 });
+  const after = (await logo.boundingBox())!;
+  expect(after.y).toBeCloseTo(before.y, 0);
+});
+
+test("logo scrolls away with the page content on the quote form", async ({ page }) => {
+  await page.goto(QUOTE);
+  const logo = page.getByRole("link", { name: "Home", exact: true });
+
+  const position = await logo.evaluate((el) => getComputedStyle(el).position);
+
+  expect(position).toBe("absolute");
+});
 
 test("hero headline uses regular bold with relaxed letter and line spacing", async ({
   page,
@@ -203,10 +211,10 @@ test("shows a 404 page for an unknown business slug", async ({ page }) => {
 });
 
 for (const viewport of [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "mobile", width: 390, height: 844 },
+  { name: "desktop", width: 1440, height: 900, heightFraction: 1 },
+  { name: "mobile", width: 390, height: 844, heightFraction: 0.7 },
 ]) {
-  test(`hero fills the whole first screen on ${viewport.name}, with the rest of the page below it`, async ({
+  test(`hero fills the first screen on ${viewport.name}, with the rest of the page below it`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -215,12 +223,12 @@ for (const viewport of [
     const hero = await page.getByTestId("hero-section").boundingBox();
     expect(hero).not.toBeNull();
     expect(hero!.y).toBe(0);
-    expect(hero!.height).toBeCloseTo(viewport.height, 0);
+    expect(hero!.height).toBeCloseTo(viewport.height * viewport.heightFraction, 0);
 
     const nextSection = await page
       .getByRole("heading", { name: "Great Rates" })
       .boundingBox();
-    expect(nextSection!.y).toBeGreaterThanOrEqual(viewport.height);
+    expect(nextSection!.y).toBeGreaterThanOrEqual(hero!.height);
   });
 }
 

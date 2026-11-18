@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   const { error } = await resend.emails.send({
     from: process.env.RESEND_FROM_EMAIL ?? "QuoteScan <onboarding@resend.dev>",
     to: destinationEmail,
-    subject: `New lead from ${businessName}`,
+    subject: `New lead: ${body.primaryDriver.firstName} ${body.primaryDriver.lastName} (${businessName})`,
     text: formatSurveyEmail(body, businessName),
   });
 
