@@ -12,6 +12,15 @@ function homeHref(pathname: string): string {
   return slug && getBusinessName(slug) ? `/survey/${slug}` : "/";
 }
 
+// The root page and every business landing page (joes-auto-repair, direct,
+// ...) show the same home content for that visitor, so the logo should
+// freeze there too — only a sub-page like the quote form scrolls it away.
+function isHomeLikePage(pathname: string): boolean {
+  if (pathname === "/") return true;
+  const slug = pathname.match(/^\/survey\/([^/]+)$/)?.[1];
+  return Boolean(slug && getBusinessName(slug));
+}
+
 const circleClassName =
   "left-4 top-4 z-40 block h-20 w-20 cursor-pointer overflow-hidden rounded-full shadow-lg ring-1 ring-black/5 transition hover:scale-105 hover:shadow-xl active:scale-95 sm:left-6 sm:top-6 sm:h-24 sm:w-24";
 
@@ -32,7 +41,7 @@ const logoImage = (
 export default function SiteLogo() {
   const pathname = usePathname();
 
-  if (pathname === "/") {
+  if (isHomeLikePage(pathname)) {
     return (
       <button
         type="button"

@@ -85,8 +85,23 @@ describe("SiteLogo", () => {
     expect(link.className).not.toContain("fixed");
   });
 
-  it("scrolls away with the page content on a business landing page", () => {
+  it("freezes on a business landing page, the same as the main page", () => {
     renderAt("/survey/joes-auto-repair");
+    const button = screen.getByRole("button", { name: "Back to top" });
+
+    expect(button.className).toContain("fixed");
+    expect(button.className).not.toContain("absolute");
+  });
+
+  it("freezes on the direct-visitor landing page too", () => {
+    renderAt("/survey/direct");
+    const button = screen.getByRole("button", { name: "Back to top" });
+
+    expect(button.className).toContain("fixed");
+  });
+
+  it("scrolls away with the page content on a business's quote form", () => {
+    renderAt("/survey/joes-auto-repair/quote");
     const link = screen.getByRole("link", { name: "Home" });
 
     expect(link.className).toContain("absolute");
@@ -102,16 +117,22 @@ describe("SiteLogo", () => {
     );
   });
 
-  it("links to the business landing page from the landing page itself", () => {
-    renderAt("/survey/joes-auto-repair");
+  it("links to the direct-visitor landing page from the direct quote form, keeping /survey/direct in the URL", () => {
+    renderAt("/survey/direct/quote");
 
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
       "href",
-      "/survey/joes-auto-repair"
+      "/survey/direct"
     );
   });
 
-  it("falls back to the main page for an unknown business slug", () => {
+  it("falls back to the main page from an unknown business slug's quote form", () => {
+    renderAt("/survey/not-a-real-business/quote");
+
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
+  });
+
+  it("does not freeze on an unknown business slug's page", () => {
     renderAt("/survey/not-a-real-business");
 
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
