@@ -65,7 +65,8 @@ const removeButtonClass =
   "rounded-md border border-red-200 px-3 py-1 text-sm text-red-600 hover:bg-red-50";
 
 function fieldLabel(target: HTMLElement): string {
-  return document.querySelector(`label[for="${target.id}"]`)!.textContent!.trim();
+  const label = document.querySelector(`label[for="${target.id}"]`);
+  return label?.textContent?.trim() || "This field";
 }
 
 function friendlyMessage(target: HTMLInputElement | HTMLSelectElement): string {
@@ -122,7 +123,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [showValidation, setShowValidation] = useState(false);
   const [invalidMessage, setInvalidMessage] = useState<string | null>(null);
-  const firstInvalidIdRef = useRef<string | null>(null);
+  const firstInvalidCapturedRef = useRef(false);
 
   const inputClass = showValidation
     ? `${baseInputClass} invalid:border-red-400 invalid:ring-2 invalid:ring-red-100`
@@ -205,20 +206,23 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   // Resets which field is treated as "first invalid" right before the
   // browser runs its validation pass for this submit attempt.
   function resetInvalidTracking() {
-    firstInvalidIdRef.current = null;
+    firstInvalidCapturedRef.current = false;
   }
 
   // The browser only fires "submit" on a valid form — an invalid submission
   // attempt fires non-bubbling "invalid" events on each bad field instead,
   // which is what actually drives the validation UI below. All of a single
   // pass's "invalid" events fire synchronously before this runs again, so
-  // only the first one (in DOM order) ends up setting the message.
+  // only the first one (in DOM order) ends up setting the message. This is
+  // tracked with a boolean, not the field's id — an id can legitimately be
+  // an empty string, which would be falsy and let a later field's message
+  // overwrite the real first one.
   function handleInvalid(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setShowValidation(true);
     const target = e.target as HTMLInputElement | HTMLSelectElement;
-    if (!firstInvalidIdRef.current) {
-      firstInvalidIdRef.current = target.id;
+    if (!firstInvalidCapturedRef.current) {
+      firstInvalidCapturedRef.current = true;
       setInvalidMessage(friendlyMessage(target));
     }
   }
@@ -503,13 +507,22 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                             ))}
                           </select>
                           {isOther && (
-                            <input
-                              className={`${inputClass} mt-2`}
-                              required
-                              placeholder="Please specify"
-                              value={driver.relationship === "Other" ? "" : driver.relationship}
-                              onChange={(e) => updateDriver(i, { relationship: e.target.value })}
-                            />
+                            <>
+                              <label
+                                className="sr-only"
+                                htmlFor={`driver-${i}-relationshipOther`}
+                              >
+                                Please specify relationship
+                              </label>
+                              <input
+                                id={`driver-${i}-relationshipOther`}
+                                className={`${inputClass} mt-2`}
+                                required
+                                placeholder="Please specify"
+                                value={driver.relationship === "Other" ? "" : driver.relationship}
+                                onChange={(e) => updateDriver(i, { relationship: e.target.value })}
+                              />
+                            </>
                           )}
                         </>
                       );

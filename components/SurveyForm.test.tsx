@@ -379,6 +379,60 @@ describe("SurveyForm", () => {
     expect(screen.queryByPlaceholderText("Please specify")).not.toBeInTheDocument();
   });
 
+  it("reports the custom relationship as missing, not some other driver-2 field, when 'Other' is selected but left blank", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    await fillAddress(user);
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await fillDateOfBirth(user);
+    await user.type(screen.getByLabelText("Driver license number"), "D123");
+
+    await user.click(screen.getByRole("button", { name: "+ Add driver" }));
+    await user.type(screen.getByLabelText("Full name"), "John Smith");
+    await user.selectOptions(screen.getByLabelText("Relationship"), "Other");
+    // The "Please specify" text is left blank — never typed into.
+
+    const driver2 = screen.getByText("Driver 2").closest("div")!;
+    await user.selectOptions(within(driver2).getByLabelText("Years licensed"), "5+");
+    await user.selectOptions(within(driver2).getByLabelText("Month"), "01");
+    await user.selectOptions(within(driver2).getByLabelText("Day"), "01");
+    await user.selectOptions(within(driver2).getByLabelText("Year"), "1990");
+    await user.type(within(driver2).getByLabelText("Driver license number"), "D456");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    const message = container.querySelector("p.text-red-600")?.textContent;
+    expect(message).toMatch(/relationship/i);
+  });
+
+  it("reports the relationship as missing, not some other field, when its custom 'Other' text is typed then fully erased", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    await fillAddress(user);
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await fillDateOfBirth(user);
+    await user.type(screen.getByLabelText("Driver license number"), "D123");
+
+    await user.click(screen.getByRole("button", { name: "+ Add driver" }));
+    await user.type(screen.getByLabelText("Full name"), "John Smith");
+    await user.selectOptions(screen.getByLabelText("Relationship"), "Other");
+    await user.type(screen.getByPlaceholderText("Please specify"), "Cousin");
+    await user.clear(screen.getByPlaceholderText("Please specify"));
+
+    const driver2 = screen.getByText("Driver 2").closest("div")!;
+    await user.selectOptions(within(driver2).getByLabelText("Years licensed"), "5+");
+    await user.selectOptions(within(driver2).getByLabelText("Month"), "01");
+    await user.selectOptions(within(driver2).getByLabelText("Day"), "01");
+    await user.selectOptions(within(driver2).getByLabelText("Year"), "1990");
+    await user.type(within(driver2).getByLabelText("Driver license number"), "D456");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Relationship is required.")).toBeInTheDocument();
+  });
+
   it("fills in the full name field for an additional driver", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
