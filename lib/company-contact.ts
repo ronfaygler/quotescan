@@ -4,8 +4,7 @@ export const COMPANY_CONTACT = {
   email: null as string | null,
 };
 
-// Placeholder: replace with the agency's real California Department of Insurance license number.
-export const COMPANY_LICENSE_NUMBER = "0Z12345";
+export const COMPANY_LICENSE_NUMBER = "0660396";
 
 export function buildTelLink(phone: string): string {
   return `tel:${phone}`;
