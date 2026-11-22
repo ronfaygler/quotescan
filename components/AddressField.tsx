@@ -39,7 +39,7 @@ export default function AddressField({ value, onChange, required, id, invalid }:
 
     let element: google.maps.places.PlaceAutocompleteElement | undefined;
     let selectListener: ((e: Event) => void) | undefined;
-    let inputListener: (() => void) | undefined;
+    let inputListener: ((e: Event) => void) | undefined;
     let cancelled = false;
 
     ensureGoogleMapsBootstrap();
@@ -70,13 +70,16 @@ export default function AddressField({ value, onChange, required, id, invalid }:
       element.addEventListener("gmp-select", selectListener);
 
       // ...but plain typing (without picking a suggestion) must still be
-      // saved, otherwise the address is silently lost on submit. Empty
-      // "input" events are ignored: the widget fires one on blur when no
-      // suggestion was confirmed, which would otherwise wipe out whatever
-      // was already saved right as the user moves on (e.g. clicking Next).
-      inputListener = () => {
+      // saved, otherwise the address is silently lost on submit — including
+      // the user clearing the field entirely. Only a synthetic, empty
+      // "input" event is ignored: the widget can fire one of those on blur
+      // when no suggestion was confirmed, which would otherwise wipe out
+      // whatever was already saved right as the user moves on (e.g.
+      // clicking Next). A real keystroke always dispatches an InputEvent,
+      // so that's what distinguishes the two.
+      inputListener = (e: Event) => {
         const typed = element!.value;
-        if (typed) onChange(typed);
+        if (typed || e instanceof InputEvent) onChange(typed);
       };
       element.addEventListener("input", inputListener);
     });

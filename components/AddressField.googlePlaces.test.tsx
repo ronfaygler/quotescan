@@ -137,7 +137,7 @@ describe("AddressField with Google Places configured", () => {
     expect(onChange).toHaveBeenCalledWith("123 Typed St");
   });
 
-  it("ignores an empty 'input' event so a blur-clear doesn't erase a saved address", async () => {
+  it("ignores an empty, synthetic 'input' event so a blur-clear doesn't erase a saved address", async () => {
     const { default: AddressField } = await import("./AddressField");
     const onChange = vi.fn();
     render(<AddressField value="" onChange={onChange} />);
@@ -150,6 +150,26 @@ describe("AddressField with Google Places configured", () => {
     instances[0].dispatchEvent(new Event("input"));
 
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("saves it when the user actually clears the address with backspace", async () => {
+    const { default: AddressField } = await import("./AddressField");
+    const onChange = vi.fn();
+    render(<AddressField value="123 Main St" onChange={onChange} />);
+
+    await vi.waitFor(() => {
+      expect(instances).toHaveLength(1);
+    });
+
+    // A real keystroke in the browser dispatches an InputEvent, not a plain
+    // Event — that's what distinguishes a genuine user edit from the
+    // widget's own synthetic revert-on-blur.
+    instances[0].value = "";
+    instances[0].dispatchEvent(
+      new InputEvent("input", { inputType: "deleteContentBackward" })
+    );
+
+    expect(onChange).toHaveBeenCalledWith("");
   });
 
   it("does not render an element if unmounted before the places library resolves", async () => {
