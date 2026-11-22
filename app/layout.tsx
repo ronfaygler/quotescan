@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "QuoteScan",
+  title: "Auto Insurance in California - MAIB Insurance Services",
   description: "Get your auto insurance quote",
 };
 
