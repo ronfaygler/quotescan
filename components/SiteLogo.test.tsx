@@ -34,6 +34,16 @@ describe("SiteLogo", () => {
     );
   });
 
+  it("forces contain/center via inline style so the production image loader's own object-fit:cover default can't override it", () => {
+    renderAt("/");
+    const button = screen.getByRole("button", { name: "Back to top" });
+
+    expect(button.querySelector("img")).toHaveStyle({
+      objectFit: "contain",
+      objectPosition: "center",
+    });
+  });
+
   it("has no background behind the logo", () => {
     renderAt("/");
     const button = screen.getByRole("button", { name: "Back to top" });

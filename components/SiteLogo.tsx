@@ -22,6 +22,9 @@ const logoImage = (
     fill
     sizes="96px"
     className="object-contain object-center"
+    // The production image loader sets object-fit:cover inline by default;
+    // an inline style is the only thing that reliably beats that.
+    style={{ objectFit: "contain", objectPosition: "center" }}
     priority
   />
 );
