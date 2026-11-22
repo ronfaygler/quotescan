@@ -403,7 +403,7 @@ describe("SurveyForm", () => {
     await user.click(screen.getByRole("button", { name: "Next" }));
 
     const message = container.querySelector("p.text-red-600")?.textContent;
-    expect(message).toMatch(/relationship/i);
+    expect(message).toBe("Other Relationship is required.");
   });
 
   it("reports the relationship as missing, not some other field, when its custom 'Other' text is typed then fully erased", async () => {

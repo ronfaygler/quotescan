@@ -512,7 +512,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                                 className="sr-only"
                                 htmlFor={`driver-${i}-relationshipOther`}
                               >
-                                Please specify relationship
+                                Other Relationship
                               </label>
                               <input
                                 id={`driver-${i}-relationshipOther`}
