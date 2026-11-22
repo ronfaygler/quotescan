@@ -1,4 +1,4 @@
-const SURVEY_BASE_URL = "https://pointerinsuranceagents.com";
+const SURVEY_BASE_URL = "https://maibinsuranceservices.com";
 
 export function buildSurveyUrl(slug: string): string {
   if (!slug) {

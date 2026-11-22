@@ -2,7 +2,7 @@
 
 **QR-code lead capture for a California car-insurance agency.** Partner businesses (auto shops, car washes, and similar) display a unique QR code. A customer scans it, lands on a branded marketing page, fills out a short multi-step quote request, and the agency gets the lead by email with the referring business already attached.
 
-**Live:** [pointerinsuranceagents.com](https://pointerinsuranceagents.com)
+**Live:** [maibinsuranceservices.com](https://maibinsuranceservices.com)
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -123,13 +123,13 @@ npm run generate-qrcodes -- joes-auto-repair downtown-car-wash
 # -> out/qrcodes/joes-auto-repair.png, out/qrcodes/downtown-car-wash.png
 ```
 
-Each code points to `https://pointerinsuranceagents.com/survey/<slug>` and uses error-correction level **H**, so it still scans when printed small or partly damaged.
+Each code points to `https://maibinsuranceservices.com/survey/<slug>` and uses error-correction level **H**, so it still scans when printed small or partly damaged.
 
 ## Deployment
 
 The app runs on Cloudflare Workers. **Every push to `master` deploys automatically:** Cloudflare Workers Builds is connected to this repository, and it installs, builds and deploys on each push.
 
-`wrangler.jsonc` binds the Worker to `pointerinsuranceagents.com` and `www.pointerinsuranceagents.com`.
+`wrangler.jsonc` binds the Worker to `maibinsuranceservices.com` and `www.maibinsuranceservices.com`.
 
 To build or deploy by hand:
 

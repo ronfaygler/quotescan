@@ -7,8 +7,8 @@
   ],
   "main": "vinext/server/fetch-handler",
   "routes": [
-    { "pattern": "pointerinsuranceagents.com", "custom_domain": true },
-    { "pattern": "www.pointerinsuranceagents.com", "custom_domain": true }
+    { "pattern": "maibinsuranceservices.com", "custom_domain": true },
+    { "pattern": "www.maibinsuranceservices.com", "custom_domain": true }
   ],
   "vars": {
     "GOOGLE_SERVICE_ACCOUNT_EMAIL": "new-leads@quotescan-509210.iam.gserviceaccount.com"

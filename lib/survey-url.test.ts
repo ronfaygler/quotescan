@@ -4,7 +4,7 @@ import { buildSurveyUrl } from "./survey-url";
 describe("buildSurveyUrl", () => {
   it("builds the production survey URL for a business slug", () => {
     expect(buildSurveyUrl("joes-auto-repair")).toBe(
-      "https://pointerinsuranceagents.com/survey/joes-auto-repair"
+      "https://maibinsuranceservices.com/survey/joes-auto-repair"
     );
   });
 
