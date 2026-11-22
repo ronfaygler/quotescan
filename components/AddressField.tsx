@@ -40,6 +40,8 @@ export default function AddressField({ value, onChange, required, id, invalid }:
     let element: google.maps.places.PlaceAutocompleteElement | undefined;
     let selectListener: ((e: Event) => void) | undefined;
     let inputListener: ((e: Event) => void) | undefined;
+    let clickListener: (() => void) | undefined;
+    let lastKnownValue = value;
     let cancelled = false;
 
     ensureGoogleMapsBootstrap();
@@ -65,7 +67,10 @@ export default function AddressField({ value, onChange, required, id, invalid }:
         };
         const place = placePrediction.toPlace();
         await place.fetchFields({ fields: ["formattedAddress"] });
-        if (place.formattedAddress) onChange(place.formattedAddress);
+        if (place.formattedAddress) {
+          lastKnownValue = place.formattedAddress;
+          onChange(place.formattedAddress);
+        }
       };
       element.addEventListener("gmp-select", selectListener);
 
@@ -79,15 +84,33 @@ export default function AddressField({ value, onChange, required, id, invalid }:
       // so that's what distinguishes the two.
       inputListener = (e: Event) => {
         const typed = element!.value;
-        if (typed || e instanceof InputEvent) onChange(typed);
+        if (typed || e instanceof InputEvent) {
+          lastKnownValue = typed;
+          onChange(typed);
+        }
       };
       element.addEventListener("input", inputListener);
+
+      // The widget's own clear ("x") button empties its value without
+      // firing an "input" event (or any event at all, besides a "click"
+      // that bubbles out of its shadow root) — so a click is the only
+      // signal available that something may have changed, and the value
+      // has to be compared rather than assumed.
+      clickListener = () => {
+        const current = element!.value;
+        if (current !== lastKnownValue) {
+          lastKnownValue = current;
+          onChange(current);
+        }
+      };
+      element.addEventListener("click", clickListener);
     });
 
     return () => {
       cancelled = true;
       if (element && selectListener) element.removeEventListener("gmp-select", selectListener);
       if (element && inputListener) element.removeEventListener("input", inputListener);
+      if (element && clickListener) element.removeEventListener("click", clickListener);
       element?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

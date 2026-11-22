@@ -172,6 +172,39 @@ describe("AddressField with Google Places configured", () => {
     expect(onChange).toHaveBeenCalledWith("");
   });
 
+  it("saves it when the user clicks the widget's own clear (x) button", async () => {
+    const { default: AddressField } = await import("./AddressField");
+    const onChange = vi.fn();
+    render(<AddressField value="123 Main St" onChange={onChange} />);
+
+    await vi.waitFor(() => {
+      expect(instances).toHaveLength(1);
+    });
+
+    // The widget's built-in clear button empties its value without firing
+    // any "input" event at all — only a "click" that bubbles out of its
+    // (closed) shadow root. That's the only signal available to notice it.
+    instances[0].value = "";
+    instances[0].dispatchEvent(new Event("click", { bubbles: true }));
+
+    expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  it("does not call onChange on an ordinary click that doesn't change the value", async () => {
+    const { default: AddressField } = await import("./AddressField");
+    const onChange = vi.fn();
+    render(<AddressField value="123 Main St" onChange={onChange} />);
+
+    await vi.waitFor(() => {
+      expect(instances).toHaveLength(1);
+    });
+
+    instances[0].value = "123 Main St";
+    instances[0].dispatchEvent(new Event("click", { bubbles: true }));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("does not render an element if unmounted before the places library resolves", async () => {
     let resolveImportLibrary: (lib: unknown) => void = () => {};
     importLibraryMock.mockImplementation(
