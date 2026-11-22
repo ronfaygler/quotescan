@@ -383,6 +383,39 @@ test("reports a missing address first and outlines it in red", async ({
   );
 });
 
+test("form fields stay black text on a white background even on a phone in dark mode", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto(QUOTE);
+
+  const firstName = page.getByLabel("First name");
+  const styles = await firstName.evaluate((el) => {
+    // Compare against fresh reference elements carrying the exact utility
+    // classes this input is expected to have, rather than a hardcoded color
+    // string — Tailwind v4 can report computed colors in lab()/oklch(), not
+    // always rgb().
+    const textRef = document.createElement("div");
+    textRef.className = "text-zinc-900";
+    document.body.appendChild(textRef);
+    const bgRef = document.createElement("div");
+    bgRef.className = "bg-white";
+    document.body.appendChild(bgRef);
+
+    const s = getComputedStyle(el);
+    const result = {
+      colorMatches: s.color === getComputedStyle(textRef).color,
+      backgroundMatches: s.backgroundColor === getComputedStyle(bgRef).backgroundColor,
+    };
+    textRef.remove();
+    bgRef.remove();
+    return result;
+  });
+
+  expect(styles.colorMatches).toBe(true);
+  expect(styles.backgroundMatches).toBe(true);
+});
+
 test.describe("save & resume", () => {
   test("reloading with a saved draft does not trigger a hydration mismatch", async ({
     page,

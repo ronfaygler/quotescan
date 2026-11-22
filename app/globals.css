@@ -3,6 +3,11 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* This is a marketing/lead-capture site, not an app with a dark theme —
+     always render form controls with light styling, regardless of the
+     visitor's OS/browser dark-mode preference (otherwise mobile browsers
+     auto-style native inputs with a dark background and light text). */
+  color-scheme: light;
 }
 
 @theme inline {
@@ -10,13 +15,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
@@ -39,6 +37,8 @@ gmp-place-autocomplete::part(input) {
   font-size: 1rem;
   font-family: inherit;
   box-shadow: none;
+  background-color: #ffffff;
+  color: #18181b;
 }
 
 gmp-place-autocomplete::part(input):focus {

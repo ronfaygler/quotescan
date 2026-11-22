@@ -4,6 +4,7 @@ import { render } from "@testing-library/react";
 interface FakeElement extends HTMLDivElement {
   options?: unknown;
   noInputIcon?: boolean;
+  noClearButton?: boolean;
   value?: string;
 }
 
@@ -42,7 +43,7 @@ describe("AddressField with Google Places configured", () => {
     delete (window as unknown as { google?: unknown }).google;
   });
 
-  it("loads the places library and renders a PlaceAutocompleteElement without its default icon", async () => {
+  it("loads the places library and renders a PlaceAutocompleteElement without its default icon or clear button", async () => {
     const { default: AddressField } = await import("./AddressField");
     render(<AddressField value="" onChange={() => {}} />);
 
@@ -53,6 +54,10 @@ describe("AddressField with Google Places configured", () => {
     expect(importLibraryMock).toHaveBeenCalledWith("places");
     expect(instances[0].options).toEqual({ includedRegionCodes: ["us"] });
     expect(instances[0].noInputIcon).toBe(true);
+    // The clear button has no light/dark styling hook, so on a device in
+    // dark mode it renders as an unstyleable black rectangle. Hiding it is
+    // the only way to keep the field looking consistent.
+    expect(instances[0].noClearButton).toBe(true);
   });
 
   it("seeds the widget with an already-saved address (e.g. after navigating back)", async () => {
@@ -170,39 +175,6 @@ describe("AddressField with Google Places configured", () => {
     );
 
     expect(onChange).toHaveBeenCalledWith("");
-  });
-
-  it("saves it when the user clicks the widget's own clear (x) button", async () => {
-    const { default: AddressField } = await import("./AddressField");
-    const onChange = vi.fn();
-    render(<AddressField value="123 Main St" onChange={onChange} />);
-
-    await vi.waitFor(() => {
-      expect(instances).toHaveLength(1);
-    });
-
-    // The widget's built-in clear button empties its value without firing
-    // any "input" event at all — only a "click" that bubbles out of its
-    // (closed) shadow root. That's the only signal available to notice it.
-    instances[0].value = "";
-    instances[0].dispatchEvent(new Event("click", { bubbles: true }));
-
-    expect(onChange).toHaveBeenCalledWith("");
-  });
-
-  it("does not call onChange on an ordinary click that doesn't change the value", async () => {
-    const { default: AddressField } = await import("./AddressField");
-    const onChange = vi.fn();
-    render(<AddressField value="123 Main St" onChange={onChange} />);
-
-    await vi.waitFor(() => {
-      expect(instances).toHaveLength(1);
-    });
-
-    instances[0].value = "123 Main St";
-    instances[0].dispatchEvent(new Event("click", { bubbles: true }));
-
-    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not render an element if unmounted before the places library resolves", async () => {

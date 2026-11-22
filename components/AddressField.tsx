@@ -40,8 +40,6 @@ export default function AddressField({ value, onChange, required, id, invalid }:
     let element: google.maps.places.PlaceAutocompleteElement | undefined;
     let selectListener: ((e: Event) => void) | undefined;
     let inputListener: ((e: Event) => void) | undefined;
-    let clickListener: (() => void) | undefined;
-    let lastKnownValue = value;
     let cancelled = false;
 
     ensureGoogleMapsBootstrap();
@@ -55,6 +53,12 @@ export default function AddressField({ value, onChange, required, id, invalid }:
       if (id) element.id = id;
       element.style.width = "100%";
       element.noInputIcon = true;
+      // The widget's own clear button has no light/dark styling hook exposed
+      // via ::part(), so on a device in dark mode it renders as an
+      // unstyleable black rectangle next to the (correctly light) input.
+      // Hiding it is the only way to keep this field looking consistent;
+      // the field can still be cleared with backspace.
+      element.noClearButton = true;
       // The widget is recreated on every mount (e.g. navigating back to this
       // step), so it must be seeded with whatever was already saved.
       element.value = value;
@@ -67,10 +71,7 @@ export default function AddressField({ value, onChange, required, id, invalid }:
         };
         const place = placePrediction.toPlace();
         await place.fetchFields({ fields: ["formattedAddress"] });
-        if (place.formattedAddress) {
-          lastKnownValue = place.formattedAddress;
-          onChange(place.formattedAddress);
-        }
+        if (place.formattedAddress) onChange(place.formattedAddress);
       };
       element.addEventListener("gmp-select", selectListener);
 
@@ -84,33 +85,15 @@ export default function AddressField({ value, onChange, required, id, invalid }:
       // so that's what distinguishes the two.
       inputListener = (e: Event) => {
         const typed = element!.value;
-        if (typed || e instanceof InputEvent) {
-          lastKnownValue = typed;
-          onChange(typed);
-        }
+        if (typed || e instanceof InputEvent) onChange(typed);
       };
       element.addEventListener("input", inputListener);
-
-      // The widget's own clear ("x") button empties its value without
-      // firing an "input" event (or any event at all, besides a "click"
-      // that bubbles out of its shadow root) — so a click is the only
-      // signal available that something may have changed, and the value
-      // has to be compared rather than assumed.
-      clickListener = () => {
-        const current = element!.value;
-        if (current !== lastKnownValue) {
-          lastKnownValue = current;
-          onChange(current);
-        }
-      };
-      element.addEventListener("click", clickListener);
     });
 
     return () => {
       cancelled = true;
       if (element && selectListener) element.removeEventListener("gmp-select", selectListener);
       if (element && inputListener) element.removeEventListener("input", inputListener);
-      if (element && clickListener) element.removeEventListener("click", clickListener);
       element?.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,7 +115,7 @@ export default function AddressField({ value, onChange, required, id, invalid }:
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder="Street address, city, state, ZIP"
-      className={`w-full rounded-md border px-3 py-2 text-base focus:outline-none ${invalidClass}`}
+      className={`w-full rounded-md border bg-white px-3 py-2 text-base text-zinc-900 focus:outline-none ${invalidClass}`}
     />
   );
 }
