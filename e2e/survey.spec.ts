@@ -256,6 +256,34 @@ test("logo on the quote form returns to the business landing page", async ({
   await expect(page).toHaveURL(new RegExp(`${LANDING}$`));
 });
 
+test("logo freezes again after returning from the quote form to a landing page", async ({
+  page,
+}) => {
+  await page.goto(QUOTE);
+
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`${LANDING}$`));
+
+  const logo = page.getByRole("button", { name: "Back to top" });
+  const position = await logo.evaluate((el) => getComputedStyle(el).position);
+  expect(position).toBe("fixed");
+});
+
+test("the direct-visitor quote form's logo returns to /survey/direct and freezes there", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Start My Free Quote" }).first().click();
+  await expect(page).toHaveURL(/\/survey\/direct\/quote$/);
+
+  await page.getByRole("link", { name: "Home", exact: true }).click();
+  await expect(page).toHaveURL(/\/survey\/direct$/);
+
+  const logo = page.getByRole("button", { name: "Back to top" });
+  const position = await logo.evaluate((el) => getComputedStyle(el).position);
+  expect(position).toBe("fixed");
+});
+
 for (const viewport of [
   { name: "desktop", width: 1440, height: 900 },
   { name: "mobile", width: 390, height: 844 },
@@ -267,21 +295,13 @@ for (const viewport of [
     await page.goto(QUOTE);
 
     const logo = (await page.getByRole("link", { name: "Home", exact: true }).boundingBox())!;
-    const backLink = (await page.getByRole("link", { name: /back to home/i }).boundingBox())!;
+    const heading = (
+      await page.getByRole("heading", { name: "Get your auto insurance quote" }).boundingBox()
+    )!;
 
-    expect(backLink.y).toBeGreaterThanOrEqual(logo.y + logo.height);
+    expect(heading.y).toBeGreaterThanOrEqual(logo.y + logo.height);
   });
 }
-
-test("Back to Home returns from the quote form to the business landing page", async ({
-  page,
-}) => {
-  await page.goto(QUOTE);
-
-  await page.getByRole("link", { name: /back to home/i }).click();
-
-  await expect(page).toHaveURL(new RegExp(`${LANDING}$`));
-});
 
 test("completes the full 3-step survey and submits it tagged with the referring business", async ({
   page,

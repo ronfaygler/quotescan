@@ -27,9 +27,17 @@ describe("SurveyPage", () => {
     expect(screen.getByTestId("survey-form")).toHaveTextContent(
       "test-business"
     );
+  });
 
-    const homeLink = screen.getByRole("link", { name: /back to home/i });
-    expect(homeLink).toHaveAttribute("href", "/survey/test-business");
+  it("has no Back to Home link — the circular logo is the only way back", async () => {
+    const jsx = await SurveyPage({
+      params: Promise.resolve({ businessId: "test-business" }),
+    });
+    render(jsx);
+
+    expect(
+      screen.queryByRole("link", { name: /back to home/i })
+    ).not.toBeInTheDocument();
   });
 
   it("calls notFound for an unknown business slug", async () => {
