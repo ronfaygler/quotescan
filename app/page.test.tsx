@@ -82,4 +82,10 @@ describe("Home", () => {
     const emailLink = screen.getByRole("link", { name: /email us/i });
     expect(emailLink).toHaveAttribute("href", "mailto:maibins@yahoo.com");
   });
+
+  it("shows the company email address as visible text", () => {
+    render(<Home />);
+
+    expect(screen.getByText("maibins@yahoo.com")).toBeInTheDocument();
+  });
 });

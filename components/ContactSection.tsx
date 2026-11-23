@@ -27,6 +27,9 @@ export default function ContactSection() {
             </a>
           )}
         </div>
+        {COMPANY_CONTACT.email && (
+          <p className="mt-3 text-sm text-zinc-500">{COMPANY_CONTACT.email}</p>
+        )}
       </div>
     </section>
   );
