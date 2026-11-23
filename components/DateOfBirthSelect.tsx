@@ -62,12 +62,18 @@ export default function DateOfBirthSelect({
     );
   }
 
+  // Narrow enough on a phone that the default padding/font-size clips
+  // "Day"/"Year" (and long month names like "September") — shrink the font
+  // and padding (back to normal from sm: up), and give Day less of the row
+  // since its content is always short ("Day" or two digits).
+  const selectClassName = `${className} min-w-0 !px-2 !text-sm sm:!px-3 sm:!text-base`;
+
   return (
-    <div className="grid grid-cols-[2fr_1fr_1.2fr] gap-2">
+    <div className="grid grid-cols-[1.8fr_1fr_1.2fr] gap-2">
       <select
         id={`${id}-month`}
         aria-label="Month"
-        className={`${className} min-w-0`}
+        className={selectClassName}
         required
         value={month}
         onChange={(e) => update({ month: e.target.value })}
@@ -81,10 +87,13 @@ export default function DateOfBirthSelect({
           </option>
         ))}
       </select>
+      <label className="sr-only" htmlFor={`${id}-day`}>
+        Day
+      </label>
       <select
         id={`${id}-day`}
         aria-label="Day"
-        className={`${className} min-w-0`}
+        className={selectClassName}
         required
         value={day}
         onChange={(e) => update({ day: e.target.value })}
@@ -98,10 +107,13 @@ export default function DateOfBirthSelect({
           </option>
         ))}
       </select>
+      <label className="sr-only" htmlFor={`${id}-year`}>
+        Year
+      </label>
       <select
         id={`${id}-year`}
         aria-label="Year"
-        className={`${className} min-w-0`}
+        className={selectClassName}
         required
         value={year}
         onChange={(e) => update({ year: e.target.value })}
