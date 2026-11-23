@@ -1,7 +1,7 @@
 export const COMPANY_CONTACT = {
   phone: "+17477778977",
   whatsapp: "+17477778977",
-  email: null as string | null,
+  email: "maibins@yahoo.com" as string | null,
 };
 
 export const COMPANY_LICENSE_NUMBER = "0660396";

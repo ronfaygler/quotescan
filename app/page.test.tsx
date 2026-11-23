@@ -76,11 +76,10 @@ describe("Home", () => {
     );
   });
 
-  it("does not render an email link when no email is configured", () => {
+  it("shows the company email as a mailto link", () => {
     render(<Home />);
 
-    expect(
-      screen.queryByRole("link", { name: /email us/i })
-    ).not.toBeInTheDocument();
+    const emailLink = screen.getByRole("link", { name: /email us/i });
+    expect(emailLink).toHaveAttribute("href", "mailto:maibins@yahoo.com");
   });
 });
