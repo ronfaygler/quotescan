@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEv
 import AddressField from "./AddressField";
 import DateOfBirthSelect from "./DateOfBirthSelect";
 import InfoModal, { type InfoModalHandle } from "./InfoModal";
+import LeaveFormDialog from "./LeaveFormDialog";
 import MakeCombobox from "./MakeCombobox";
 import SurveyDraftDialog from "./SurveyDraftDialog";
 import { decodeVin } from "@/lib/decode-vin";
@@ -22,6 +23,7 @@ import { TERMS_SECTIONS, TERMS_VERSION } from "@/lib/terms-of-service";
 import { findMake } from "@/lib/vehicle-makes";
 import {
   COVERAGE_DESCRIPTIONS,
+  COVERAGE_LABELS,
   COVERAGE_OPTIONS,
   RELATIONSHIP_OPTIONS,
   YEARS_LICENSED_LABELS,
@@ -124,6 +126,8 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   const [showValidation, setShowValidation] = useState(false);
   const [invalidMessage, setInvalidMessage] = useState<string | null>(null);
   const firstInvalidCapturedRef = useRef(false);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const allowNavigationRef = useRef(false);
 
   const inputClass = showValidation
     ? `${baseInputClass} invalid:border-red-400 invalid:ring-2 invalid:ring-red-100`
@@ -176,6 +180,50 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     }, 400);
     return () => clearTimeout(timeoutId);
   }, [draftResolved, submitted, step, primaryDriver, acceptedTerms, drivers, vehicles, businessId]);
+
+  // Intercepts the browser/device back button (and swipe-back gesture) so
+  // leaving mid-form needs confirmation. One history entry is pushed up
+  // front; "back" then lands on the real entry just behind it, firing
+  // popstate instead of actually navigating away. That's cancelled by
+  // going forward again — re-entering the same still-there entry, rather
+  // than pushing a new one each decline, which would make the stack (and
+  // the number of steps needed to really leave) grow without bound. A ref
+  // suppresses the nested popstate that going forward itself fires.
+  // hasPushedGuardRef makes the initial push idempotent against React
+  // Strict Mode's dev-only double-invoke of this effect, which would
+  // otherwise push two entries instead of one on mount. With exactly one
+  // extra entry maintained, Leave always needs exactly two steps back.
+  const hasPushedGuardRef = useRef(false);
+  useEffect(() => {
+    if (submitted) return;
+    if (!hasPushedGuardRef.current) {
+      window.history.pushState(null, "", window.location.href);
+      hasPushedGuardRef.current = true;
+    }
+    let correcting = false;
+    function handlePopState() {
+      if (correcting) {
+        correcting = false;
+        return;
+      }
+      if (allowNavigationRef.current) return;
+      correcting = true;
+      window.history.forward();
+      setShowLeaveConfirm(true);
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [submitted]);
+
+  function handleStayOnForm() {
+    setShowLeaveConfirm(false);
+  }
+
+  function handleConfirmLeave() {
+    allowNavigationRef.current = true;
+    setShowLeaveConfirm(false);
+    window.history.go(-2);
+  }
 
   function updateDriver(index: number, patch: Partial<Driver>) {
     setDrivers((prev) =>
@@ -316,11 +364,17 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   }
 
   return (
-    <form
-      onSubmit={handleStepSubmit}
-      onInvalidCapture={handleInvalid}
-      noValidate={step === 2}
-    >
+    <>
+      <LeaveFormDialog
+        open={showLeaveConfirm}
+        onStay={handleStayOnForm}
+        onLeave={handleConfirmLeave}
+      />
+      <form
+        onSubmit={handleStepSubmit}
+        onInvalidCapture={handleInvalid}
+        noValidate={step === 2}
+      >
       <div className="mb-6 flex gap-2">
         {[1, 2, 3].map((s) => (
           <div
@@ -708,7 +762,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                     <dl className="space-y-3">
                       {COVERAGE_OPTIONS.map((c) => (
                         <div key={c}>
-                          <dt className="font-semibold text-zinc-900">{c}</dt>
+                          <dt className="font-semibold text-zinc-900">{COVERAGE_LABELS[c]}</dt>
                           <dd>{COVERAGE_DESCRIPTIONS[c]}</dd>
                         </div>
                       ))}
@@ -729,7 +783,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   </option>
                   {COVERAGE_OPTIONS.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {COVERAGE_LABELS[c]}
                     </option>
                   ))}
                 </select>
@@ -795,6 +849,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
           </button>
         )}
       </div>
-    </form>
+      </form>
+    </>
   );
 }

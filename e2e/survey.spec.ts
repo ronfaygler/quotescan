@@ -212,7 +212,7 @@ test("shows a 404 page for an unknown business slug", async ({ page }) => {
 
 for (const viewport of [
   { name: "desktop", width: 1440, height: 900, heightFraction: 1 },
-  { name: "mobile", width: 390, height: 844, heightFraction: 0.7 },
+  { name: "mobile", width: 390, height: 844, heightFraction: 0.85 },
 ]) {
   test(`hero fills the first screen on ${viewport.name}, with the rest of the page below it`, async ({
     page,
@@ -483,4 +483,26 @@ test.describe("save & resume", () => {
     await expect(page.getByRole("dialog", { name: /resume/i })).toBeHidden();
     await expect(page.getByLabel("First name")).toBeVisible();
   });
+});
+
+test("pressing the browser back button on the form asks for confirmation before leaving", async ({
+  page,
+}) => {
+  await page.goto(LANDING);
+  await page.goto(QUOTE);
+  await expect(page.getByLabel("First name")).toBeVisible();
+
+  await page.goBack();
+
+  const dialog = page.getByRole("dialog", { name: "Leave this form?" });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${QUOTE}$`));
+
+  await dialog.getByRole("button", { name: "Stay" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByLabel("First name")).toBeVisible();
+
+  await page.goBack();
+  await page.getByRole("dialog", { name: "Leave this form?" }).getByRole("button", { name: "Leave" }).click();
+  await expect(page).toHaveURL(new RegExp(`${LANDING}$`));
 });

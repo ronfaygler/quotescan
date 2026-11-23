@@ -250,6 +250,39 @@ describe("SurveyForm", () => {
     ).toHaveAttribute("data-invalid", "true");
   });
 
+  it("names the actual missing field (Day), not a generic message, when only the day of birth is left unfilled", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    await fillAddress(user);
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await user.selectOptions(screen.getByLabelText("Month"), "01");
+    // Day and Year are both left at their placeholder.
+    await user.type(screen.getByLabelText("Driver license number"), "D123");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    const message = container.querySelector("p.text-red-600")?.textContent;
+    expect(message).toBe("Day is required.");
+  });
+
+  it("names the actual missing field (Year), not a generic message, when only the year of birth is left unfilled", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    await fillAddress(user);
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await user.selectOptions(screen.getByLabelText("Month"), "01");
+    await user.selectOptions(screen.getByLabelText("Day"), "01");
+    // Year is left at its placeholder.
+    await user.type(screen.getByLabelText("Driver license number"), "D123");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    const message = container.querySelector("p.text-red-600")?.textContent;
+    expect(message).toBe("Year is required.");
+  });
+
   it("clears the address-invalid styling once an address is entered", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
@@ -467,6 +500,17 @@ describe("SurveyForm", () => {
     for (const option of COVERAGE_OPTIONS) {
       expect(dialog).toHaveTextContent(COVERAGE_DESCRIPTIONS[option]);
     }
+  });
+
+  it("labels the 'Basic' coverage option as the cheapest, without changing its submitted value", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep3(user);
+
+    const select = screen.getByLabelText("Coverage") as HTMLSelectElement;
+    const basicOption = within(select).getByText("Basic (Cheapest)") as HTMLOptionElement;
+
+    expect(basicOption.value).toBe("Basic");
   });
 
   it("uppercases VIN input as it is typed", async () => {
@@ -1077,6 +1121,68 @@ describe("SurveyForm", () => {
         expect(screen.getByText("Thank you!")).toBeInTheDocument()
       );
       expect(loadDraft("test-business")).toBeNull();
+    });
+  });
+
+  describe("leaving via the browser/device back button", () => {
+    it("asks for confirmation instead of letting the back button navigate away immediately", async () => {
+      render(<SurveyForm businessId="test-business" />);
+
+      window.dispatchEvent(new PopStateEvent("popstate"));
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("dialog", { name: "Leave this form?" })
+        ).toBeInTheDocument()
+      );
+    });
+
+    it("stays on the form when the user chooses Stay", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Stay" })).toBeInTheDocument()
+      );
+
+      await user.click(screen.getByRole("button", { name: "Stay" }));
+
+      expect(
+        screen.queryByRole("dialog", { name: "Leave this form?" })
+      ).not.toBeInTheDocument();
+      expect(screen.getByLabelText("First name")).toBeInTheDocument();
+    });
+
+    it("actually navigates back (past its own guard entry) when the user chooses Leave", async () => {
+      const user = userEvent.setup();
+      const goSpy = vi.spyOn(window.history, "go").mockImplementation(() => {});
+      render(<SurveyForm businessId="test-business" />);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Leave" })).toBeInTheDocument()
+      );
+
+      await user.click(screen.getByRole("button", { name: "Leave" }));
+
+      expect(goSpy).toHaveBeenCalledWith(-2);
+      goSpy.mockRestore();
+    });
+
+    it("does not show the dialog once the form has been submitted", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep3(user);
+      await fillVehicle(user);
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      await waitFor(() =>
+        expect(screen.getByText("Thank you!")).toBeInTheDocument()
+      );
+
+      window.dispatchEvent(new PopStateEvent("popstate"));
+
+      expect(
+        screen.queryByRole("dialog", { name: "Leave this form?" })
+      ).not.toBeInTheDocument();
     });
   });
 });

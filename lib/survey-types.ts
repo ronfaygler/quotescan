@@ -26,6 +26,14 @@ export const COVERAGE_OPTIONS = [
 ] as const;
 export type Coverage = (typeof COVERAGE_OPTIONS)[number];
 
+// Display-only labels — the submitted/stored value stays the plain option
+// name above, so existing leads and lead-processing code are unaffected.
+export const COVERAGE_LABELS: Record<Coverage, string> = {
+  Basic: "Basic (Cheapest)",
+  "Basic with Vehicle Coverage": "Basic with Vehicle Coverage",
+  "High Limits": "High Limits",
+};
+
 export const COVERAGE_DESCRIPTIONS: Record<Coverage, string> = {
   Basic:
     "Liability coverage that meets California's legal minimum. It pays for injuries and damage you cause to others, but not for repairs to your own car.",

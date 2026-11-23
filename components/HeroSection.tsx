@@ -17,7 +17,7 @@ export default function HeroSection({
   return (
     <section
       data-testid="hero-section"
-      className="relative flex min-h-[70svh] flex-col items-center justify-center overflow-hidden px-4 pb-[10svh] pt-24 text-center sm:min-h-svh sm:pb-[22svh]"
+      className="relative flex min-h-[85svh] flex-col items-center justify-center overflow-hidden px-4 pb-[10svh] pt-24 text-center sm:min-h-svh sm:pb-[22svh]"
     >
       <Image
         src="/background.jpg"
