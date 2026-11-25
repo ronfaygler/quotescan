@@ -21,4 +21,25 @@ describe("robots", () => {
       "https://maibinsuranceservices.com/sitemap.xml"
     );
   });
+
+  it("explicitly allows AI search/answer-engine crawlers, not just the wildcard rule", () => {
+    const { rules } = robots();
+    const ruleList = Array.isArray(rules) ? rules : [rules];
+    const agents = ruleList.map((r) => r.userAgent);
+
+    for (const bot of [
+      "OAI-SearchBot",
+      "ChatGPT-User",
+      "GPTBot",
+      "PerplexityBot",
+      "ClaudeBot",
+    ]) {
+      const rule = ruleList.find((r) => r.userAgent === bot);
+      expect(rule, `missing explicit rule for ${bot}`).toBeDefined();
+      expect(rule!.allow).toBe("/");
+      expect(rule!.disallow).toEqual(["/survey/", "/api/"]);
+    }
+
+    expect(agents).toContain("*");
+  });
 });

@@ -58,7 +58,7 @@ describe("Home", () => {
     expect(screen.queryByText("CONTACT")).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Questions? Talk to Us" })
-    ).toHaveClass("text-2xl", "font-bold");
+    ).toHaveClass("font-bold", "sm:text-2xl");
   });
 
   it("renders the hero headline", () => {
@@ -145,5 +145,29 @@ describe("Home", () => {
     expect(
       screen.queryByRole("link", { name: /email us/i })
     ).not.toBeInTheDocument();
+  });
+
+  it("shows the four feature cards two per row even on mobile, matching the desktop order", () => {
+    const { container } = render(<Home />);
+
+    const grid = container.querySelector("section .grid");
+    expect(grid).not.toBeNull();
+    expect(grid!.className.split(/\s+/)).toContain("grid-cols-2");
+
+    const titles = Array.from(grid!.querySelectorAll("h3")).map((el) => el.textContent);
+    expect(titles).toEqual([
+      "Great Rates",
+      "Fast & Easy",
+      "High-Risk & New Drivers",
+      "All of California",
+    ]);
+  });
+
+  it("sizes the hero trust pills to fit side by side on mobile, not stacked", () => {
+    render(<Home />);
+
+    const pill = screen.getByText("Licensed Across California");
+    expect(pill).toHaveClass("text-xs");
+    expect(pill).toHaveClass("sm:text-sm");
   });
 });

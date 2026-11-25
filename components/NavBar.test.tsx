@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import NavBar from "./NavBar";
 
 describe("NavBar", () => {
@@ -59,5 +60,48 @@ describe("NavBar", () => {
 
     expect(screen.getByRole("link", { name: "FAQ" })).toHaveClass("text-zinc-900");
     expect(screen.getByRole("link", { name: "Contact" })).toHaveClass("text-zinc-900");
+  });
+
+  it("shows a mobile hamburger menu toggle button, hidden on desktop", () => {
+    render(<NavBar ctaHref="/survey/direct/quote" />);
+
+    const toggle = screen.getByRole("button", { name: /menu/i });
+    expect(toggle).toHaveClass("sm:hidden");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("opens the menu links on tap and closes again on a second tap", async () => {
+    const user = userEvent.setup();
+    render(<NavBar ctaHref="/survey/direct/quote" />);
+    const toggle = screen.getByRole("button", { name: /menu/i });
+    const links = screen.getByTestId("nav-links");
+
+    expect(links).toHaveClass("hidden");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(links).not.toHaveClass("hidden");
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(links).toHaveClass("hidden");
+  });
+
+  it("closes the mobile menu after a link inside it is clicked", async () => {
+    const user = userEvent.setup();
+    render(<NavBar ctaHref="/survey/direct/quote" />);
+    const toggle = screen.getByRole("button", { name: /menu/i });
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(screen.getByRole("link", { name: "FAQ" }));
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("keeps the links visible on desktop regardless of the mobile toggle state (sm:flex overrides hidden)", () => {
+    render(<NavBar ctaHref="/survey/direct/quote" />);
+
+    expect(screen.getByTestId("nav-links")).toHaveClass("sm:flex");
   });
 });

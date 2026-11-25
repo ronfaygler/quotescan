@@ -45,8 +45,8 @@ export default function HomeContent({ ctaHref }: { ctaHref: string }) {
         trustPoints={["Licensed Across California", "High-Risk & New Drivers Welcome"]}
       />
 
-      <section className="bg-white px-4 py-16">
-        <div className="mx-auto grid max-w-5xl gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="bg-white px-4 py-10 sm:py-16">
+        <div className="mx-auto grid max-w-5xl grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
           {FEATURES.map((feature) => (
             <FeatureCard
               key={feature.title}
@@ -62,10 +62,10 @@ export default function HomeContent({ ctaHref }: { ctaHref: string }) {
 
       <ContactSection />
 
-      <section className="bg-indigo-700 px-4 py-10 text-center">
+      <section className="bg-indigo-700 px-4 py-8 text-center sm:py-10">
         <Link
           href={ctaHref}
-          className="inline-block rounded-full bg-white px-8 py-4 text-lg font-bold text-indigo-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-indigo-50 hover:shadow-xl"
+          className="inline-block rounded-full bg-white px-6 py-3 text-base font-bold text-indigo-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-indigo-50 hover:shadow-xl sm:px-8 sm:py-4 sm:text-lg"
         >
           Start My Free Quote
         </Link>
