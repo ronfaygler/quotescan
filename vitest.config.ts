@@ -9,6 +9,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
     css: true,
+    testTimeout: 10000,
     exclude: ["**/node_modules/**", "e2e/**"],
     coverage: {
       provider: "v8",

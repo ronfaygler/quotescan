@@ -76,16 +76,18 @@ describe("Home", () => {
     );
   });
 
-  it("shows the company email as a mailto link", () => {
+  it("shows the company email address itself as a mailto link", () => {
     render(<Home />);
 
-    const emailLink = screen.getByRole("link", { name: /email us/i });
+    const emailLink = screen.getByRole("link", { name: "maibins@yahoo.com" });
     expect(emailLink).toHaveAttribute("href", "mailto:maibins@yahoo.com");
   });
 
-  it("shows the company email address as visible text", () => {
+  it("does not show a separate 'Email Us' button", () => {
     render(<Home />);
 
-    expect(screen.getByText("maibins@yahoo.com")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /email us/i })
+    ).not.toBeInTheDocument();
   });
 });
