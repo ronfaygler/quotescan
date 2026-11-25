@@ -13,8 +13,16 @@ vi.mock("@/components/SurveyForm", () => ({
   ),
 }));
 
-import SurveyPage from "./page";
+import SurveyPage, { generateMetadata } from "./page";
 import { notFound } from "next/navigation";
+
+describe("SurveyPage metadata", () => {
+  it("keeps per-partner quote pages out of search results", async () => {
+    const metadata = await generateMetadata();
+
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+});
 
 describe("SurveyPage", () => {
   it("renders the survey form tagged with the business slug, with no visible referral line", async () => {

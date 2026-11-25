@@ -17,7 +17,7 @@ export default function HeroSection({
   return (
     <section
       data-testid="hero-section"
-      className="relative flex min-h-[85svh] flex-col items-center justify-center overflow-hidden px-4 pb-[10svh] pt-24 text-center sm:min-h-svh sm:pb-[22svh]"
+      className="relative flex min-h-[85svh] flex-col items-center justify-center overflow-hidden px-4 pb-[10svh] pt-16 text-center sm:min-h-svh sm:pb-[22svh] sm:pt-20"
     >
       <Image
         src="/background.jpg"
@@ -36,7 +36,7 @@ export default function HeroSection({
         <p className="mt-4 text-lg text-indigo-50">{subheadline}</p>
         <Link
           href={ctaHref}
-          className="mt-12 inline-block rounded-full bg-white px-10 py-4 text-lg font-bold text-indigo-700 shadow-xl transition hover:bg-indigo-50"
+          className="mt-12 inline-block rounded-full bg-white px-10 py-4 text-lg font-bold text-indigo-700 shadow-xl transition hover:-translate-y-0.5 hover:bg-indigo-50 hover:shadow-2xl"
         >
           {ctaLabel}
         </Link>

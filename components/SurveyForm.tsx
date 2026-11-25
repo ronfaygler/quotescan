@@ -619,7 +619,6 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                 <input
                   id={`driver-${i}-licenseNumber`}
                   className={inputClass}
-                  required
                   pattern={
                     driver.licenseState === INTERNATIONAL
                       ? INTERNATIONAL_LICENSE_PATTERN

@@ -6,9 +6,9 @@ import {
 
 export default function ContactSection() {
   return (
-    <section className="bg-zinc-50 px-4 py-16 text-center">
+    <section id="contact" className="scroll-mt-16 bg-zinc-50 px-4 py-16 text-center sm:scroll-mt-20">
       <div className="mx-auto max-w-lg">
-        <h2 className="text-lg font-semibold text-zinc-900">
+        <h2 className="text-2xl font-bold text-zinc-900">
           Questions? Talk to Us
         </h2>
         <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row sm:justify-center sm:gap-8">

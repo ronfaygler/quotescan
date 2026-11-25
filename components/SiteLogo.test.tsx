@@ -51,12 +51,13 @@ describe("SiteLogo", () => {
     expect(button.className).not.toContain("bg-white");
   });
 
-  it("looks pressable on hover", () => {
+  it("looks pressable on click, but doesn't move/scale on hover", () => {
     renderAt("/");
     const button = screen.getByRole("button", { name: "Back to top" });
 
     expect(button.className).toContain("cursor-pointer");
     expect(button.className).toContain("active:scale-95");
+    expect(button.className).not.toContain("hover:scale");
   });
 
   it("scrolls the page to the top when pressed on the main page", async () => {

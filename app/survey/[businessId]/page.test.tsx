@@ -7,8 +7,16 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import BusinessLandingPage from "./page";
+import BusinessLandingPage, { generateMetadata } from "./page";
 import { notFound } from "next/navigation";
+
+describe("BusinessLandingPage metadata", () => {
+  it("keeps per-partner landing pages out of search results", async () => {
+    const metadata = await generateMetadata();
+
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+  });
+});
 
 describe("BusinessLandingPage", () => {
   it("renders the marketing page for a known slug without a visible referral line", async () => {

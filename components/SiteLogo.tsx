@@ -22,7 +22,7 @@ function isHomeLikePage(pathname: string): boolean {
 }
 
 const circleClassName =
-  "left-4 top-4 z-40 block h-20 w-20 cursor-pointer overflow-hidden rounded-full shadow-lg ring-1 ring-black/5 transition hover:scale-105 hover:shadow-xl active:scale-95 sm:left-6 sm:top-6 sm:h-24 sm:w-24";
+  "left-4 top-3 z-40 block h-10 w-28 cursor-pointer transition active:scale-95 sm:left-6 sm:top-4 sm:h-12 sm:w-32";
 
 const logoImage = (
   <Image

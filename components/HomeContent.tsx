@@ -2,7 +2,9 @@ import Link from "next/link";
 
 import HeroSection from "./HeroSection";
 import FeatureCard from "./FeatureCard";
+import FaqSection from "./FaqSection";
 import ContactSection from "./ContactSection";
+import NavBar from "./NavBar";
 import { ShieldCheckIcon, BoltIcon, SteeringWheelIcon, MapPinIcon } from "./icons";
 import { COMPANY_LICENSE_NUMBER } from "@/lib/company-contact";
 
@@ -34,6 +36,7 @@ const FEATURES = [
 export default function HomeContent({ ctaHref }: { ctaHref: string }) {
   return (
     <div className="flex flex-1 flex-col">
+      <NavBar ctaHref={ctaHref} />
       <HeroSection
         headline="Car Insurance Across California"
         subheadline="Great coverage. Great price. Great service."
@@ -55,12 +58,14 @@ export default function HomeContent({ ctaHref }: { ctaHref: string }) {
         </div>
       </section>
 
+      <FaqSection />
+
       <ContactSection />
 
       <section className="bg-indigo-700 px-4 py-10 text-center">
         <Link
           href={ctaHref}
-          className="inline-block rounded-full bg-white px-8 py-4 text-lg font-bold text-indigo-700 shadow-lg transition hover:bg-indigo-50"
+          className="inline-block rounded-full bg-white px-8 py-4 text-lg font-bold text-indigo-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-indigo-50 hover:shadow-xl"
         >
           Start My Free Quote
         </Link>

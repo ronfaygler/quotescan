@@ -1,10 +1,66 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-import Home from "./page";
+import Home, { metadata } from "./page";
 import { COMPANY_LICENSE_NUMBER } from "@/lib/company-contact";
+import { FAQ_ITEMS } from "@/lib/faq-data";
+
+describe("Home metadata", () => {
+  it("sets a statewide, high-risk/new-driver-aware title and description", () => {
+    expect(metadata.title).toContain("California");
+    expect(metadata.description).toMatch(/high-risk|new driver/i);
+    expect(metadata.alternates).toEqual({ canonical: "/" });
+  });
+});
 
 describe("Home", () => {
+  it("renders InsuranceAgency structured data referencing the CA license number", () => {
+    const { container } = render(<Home />);
+
+    const script = container.querySelector(
+      'script[type="application/ld+json"]'
+    );
+    expect(script).not.toBeNull();
+    const json = JSON.parse(script!.textContent ?? "{}");
+    expect(json["@type"]).toBe("InsuranceAgency");
+    expect(json.identifier.value).toBe(COMPANY_LICENSE_NUMBER);
+  });
+
+  it("renders the FAQ section so Google/AI search can find direct answers", () => {
+    render(<Home />);
+
+    expect(screen.getByText(FAQ_ITEMS[0].question)).toBeInTheDocument();
+  });
+
+  it("renders a sticky nav bar linking to FAQ, Contact, and the quote form", () => {
+    render(<Home />);
+
+    expect(screen.getByRole("navigation")).toHaveClass("fixed");
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "#faq");
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute(
+      "href",
+      "#contact"
+    );
+  });
+
+  it("lifts every quote call-to-action button on hover, matching the nav bar's own quote button", () => {
+    render(<Home />);
+
+    const ctaLinks = screen.getAllByRole("link", { name: /start.*quote/i });
+    for (const link of ctaLinks) {
+      expect(link).toHaveClass("hover:-translate-y-0.5");
+    }
+  });
+
+  it("has no separate CONTACT eyebrow label above the Contact heading", () => {
+    render(<Home />);
+
+    expect(screen.queryByText("CONTACT")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Questions? Talk to Us" })
+    ).toHaveClass("text-2xl", "font-bold");
+  });
+
   it("renders the hero headline", () => {
     render(<Home />);
 

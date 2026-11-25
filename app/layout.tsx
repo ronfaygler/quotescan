@@ -13,9 +13,33 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_TITLE = "California Auto Insurance Quotes | MAIB Insurance Services";
+const SITE_DESCRIPTION =
+  "Fast, affordable auto insurance quotes for drivers across California, including high-risk and first-time/new drivers. Licensed CA agency #0660396.";
+
 export const metadata: Metadata = {
-  title: "Auto Insurance in California - MAIB Insurance Services",
-  description: "Get your auto insurance quote",
+  metadataBase: new URL("https://maibinsuranceservices.com"),
+  title: {
+    default: SITE_TITLE,
+    template: "%s | MAIB Insurance Services",
+  },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    url: "/",
+    siteName: "MAIB Insurance Services",
+    images: ["/og-image.png"],
+    locale: "en_US",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

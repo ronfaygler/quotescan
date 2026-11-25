@@ -213,6 +213,23 @@ describe("SurveyForm", () => {
     expect(screen.getByText("Enter a valid phone.")).toBeInTheDocument();
   });
 
+  it("allows leaving the driver license number blank, since it's optional", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    await fillAddress(user);
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await fillDateOfBirth(user);
+    // Driver license number is intentionally left blank.
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(
+      screen.queryByText(/license number is required/i)
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Year")).toBeInTheDocument();
+  });
+
   it("blocks progression to step 3 and shows a message when the address is left empty", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);

@@ -1,6 +1,14 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getBusinessName } from "@/lib/businesses";
 import SurveyForm from "@/components/SurveyForm";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Your Quote",
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function SurveyPage({
   params,
