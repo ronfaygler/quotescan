@@ -35,3 +35,19 @@ describe("recordVisit", () => {
     await expect(recordVisit("direct")).resolves.toBeUndefined();
   });
 });
+
+describe("isPrefetchRequest", () => {
+  it("is true when Next.js's Link-prefetch header is set", async () => {
+    const { isPrefetchRequest } = await import("./visit-tracking");
+
+    expect(
+      isPrefetchRequest(new Headers({ "next-router-prefetch": "1" }))
+    ).toBe(true);
+  });
+
+  it("is false for a real navigation", async () => {
+    const { isPrefetchRequest } = await import("./visit-tracking");
+
+    expect(isPrefetchRequest(new Headers())).toBe(false);
+  });
+});

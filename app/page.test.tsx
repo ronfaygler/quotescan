@@ -1,9 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-const { recordVisitMock } = vi.hoisted(() => ({ recordVisitMock: vi.fn() }));
-vi.mock("@/lib/visit-tracking", () => ({
+const { recordVisitMock, headersMock } = vi.hoisted(() => ({
+  recordVisitMock: vi.fn(),
+  headersMock: vi.fn(async () => new Headers()),
+}));
+vi.mock("@/lib/visit-tracking", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/visit-tracking")>()),
   recordVisit: recordVisitMock,
+}));
+vi.mock("next/headers", () => ({
+  headers: headersMock,
 }));
 
 import Home, { metadata } from "./page";
@@ -177,6 +184,17 @@ describe("Home", () => {
     await renderHome();
 
     expect(recordVisitMock).toHaveBeenCalledWith("direct");
+  });
+
+  it("does not record a visit for a Next.js Link prefetch request", async () => {
+    recordVisitMock.mockClear();
+    headersMock.mockResolvedValueOnce(
+      new Headers({ "next-router-prefetch": "1" })
+    );
+
+    await renderHome();
+
+    expect(recordVisitMock).not.toHaveBeenCalled();
   });
 
   it("sizes the hero trust pills to fit side by side on mobile, not stacked", async () => {

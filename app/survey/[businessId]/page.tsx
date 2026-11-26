@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getBusinessName } from "@/lib/businesses";
-import { recordVisit } from "@/lib/visit-tracking";
+import { isPrefetchRequest, recordVisit } from "@/lib/visit-tracking";
 import HomeContent from "@/components/HomeContent";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +22,9 @@ export default async function BusinessLandingPage({
 
   if (!businessName) notFound();
 
-  await recordVisit(businessId);
+  if (!isPrefetchRequest(await headers())) {
+    await recordVisit(businessId);
+  }
 
   return <HomeContent ctaHref={`/survey/${businessId}/quote`} />;
 }

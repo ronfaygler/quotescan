@@ -1,3 +1,11 @@
+// Next.js's <Link> prefetches routes as soon as they're in the viewport,
+// which re-renders the target page's Server Component on the server (side
+// effects included) without a real visitor behind it. Prefetch requests
+// carry this header; skip tracking for them.
+export function isPrefetchRequest(requestHeaders: Headers): boolean {
+  return requestHeaders.get("next-router-prefetch") === "1";
+}
+
 export async function recordVisit(businessId: string): Promise<void> {
   try {
     // Imported dynamically (not at module scope) because "cloudflare:workers"

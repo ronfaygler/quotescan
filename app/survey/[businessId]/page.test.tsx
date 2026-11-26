@@ -7,9 +7,16 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-const { recordVisitMock } = vi.hoisted(() => ({ recordVisitMock: vi.fn() }));
-vi.mock("@/lib/visit-tracking", () => ({
+const { recordVisitMock, headersMock } = vi.hoisted(() => ({
+  recordVisitMock: vi.fn(),
+  headersMock: vi.fn(async () => new Headers()),
+}));
+vi.mock("@/lib/visit-tracking", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/visit-tracking")>()),
   recordVisit: recordVisitMock,
+}));
+vi.mock("next/headers", () => ({
+  headers: headersMock,
 }));
 
 import BusinessLandingPage, { generateMetadata } from "./page";
@@ -54,6 +61,19 @@ describe("BusinessLandingPage", () => {
       BusinessLandingPage({ params: Promise.resolve({ businessId: "nope" }) })
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
+    expect(recordVisitMock).not.toHaveBeenCalled();
+  });
+
+  it("does not record a visit for a Next.js Link prefetch request", async () => {
+    recordVisitMock.mockClear();
+    headersMock.mockResolvedValueOnce(
+      new Headers({ "next-router-prefetch": "1" })
+    );
+
+    await BusinessLandingPage({
+      params: Promise.resolve({ businessId: "test-business" }),
+    });
+
     expect(recordVisitMock).not.toHaveBeenCalled();
   });
 });
