@@ -13,6 +13,7 @@ const basePayload: SurveyPayload = {
   },
   acceptedTerms: true,
   termsVersion: "2026-11-09",
+  referralFriendName: "",
   drivers: [
     {
       fullName: "",
@@ -95,6 +96,23 @@ describe("formatSurveyEmail", () => {
 
     expect(email).toContain("License state: California");
     expect(email).toContain("License state: International");
+  });
+
+  it("includes who referred the lead when they came from a friend", () => {
+    const payload: SurveyPayload = {
+      ...basePayload,
+      referralFriendName: "Alex Smith",
+    };
+
+    const email = formatSurveyEmail(payload, "Test Business");
+
+    expect(email).toContain("Referred by friend: Alex Smith");
+  });
+
+  it("omits the friend-referral line when the lead wasn't referred by a friend", () => {
+    const email = formatSurveyEmail(basePayload, "Test Business");
+
+    expect(email).not.toContain("Referred by friend:");
   });
 
   it("omits the relationship line for the primary driver", () => {

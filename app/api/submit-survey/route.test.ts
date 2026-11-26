@@ -28,6 +28,7 @@ const validPayload: SurveyPayload = {
   },
   acceptedTerms: true,
   termsVersion: TERMS_VERSION,
+  referralFriendName: "",
   drivers: [
     {
       fullName: "",

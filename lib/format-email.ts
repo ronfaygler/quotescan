@@ -1,7 +1,7 @@
 import type { SurveyPayload } from "./survey-types";
 
 export function formatSurveyEmail(payload: SurveyPayload, businessName: string): string {
-  const { primaryDriver, drivers, vehicles } = payload;
+  const { primaryDriver, drivers, vehicles, referralFriendName } = payload;
   const lines: string[] = [];
 
   lines.push(`New lead referred by: ${businessName}`);
@@ -14,6 +14,7 @@ export function formatSurveyEmail(payload: SurveyPayload, businessName: string):
   lines.push(`Email: ${primaryDriver.email}`);
   lines.push(`Phone: ${primaryDriver.phone}`);
   lines.push(`Accepted terms of use (v${payload.termsVersion})`);
+  if (referralFriendName) lines.push(`Referred by friend: ${referralFriendName}`);
   lines.push("");
 
   lines.push("--- Drivers ---");

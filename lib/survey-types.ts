@@ -75,4 +75,5 @@ export interface SurveyPayload {
   termsVersion: string;
   drivers: Driver[];
   vehicles: Vehicle[];
+  referralFriendName: string;
 }

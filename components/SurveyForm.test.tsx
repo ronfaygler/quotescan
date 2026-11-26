@@ -986,6 +986,117 @@ describe("SurveyForm", () => {
     );
   });
 
+  describe("friend referral", () => {
+    it("hides the friend's name field until the referral checkbox is checked", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+
+      expect(
+        screen.queryByPlaceholderText("Friend's Full Name")
+      ).not.toBeInTheDocument();
+
+      await user.click(
+        screen.getByLabelText("Did you hear about us from a friend?")
+      );
+
+      expect(
+        screen.getByPlaceholderText("Friend's Full Name")
+      ).toBeInTheDocument();
+    });
+
+    it("requires the friend's name once the referral checkbox is checked", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await fillAddress(user);
+      await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+      await fillDateOfBirth(user);
+      await user.type(screen.getByLabelText("Driver license number"), "D123");
+      await user.click(
+        screen.getByLabelText("Did you hear about us from a friend?")
+      );
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Friend's full name is required.")).toBeInTheDocument();
+    });
+
+    it("submits the friend's name when the referral checkbox is checked", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await fillAddress(user);
+      await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+      await fillDateOfBirth(user);
+      await user.type(screen.getByLabelText("Driver license number"), "D123");
+      await user.click(
+        screen.getByLabelText("Did you hear about us from a friend?")
+      );
+      await user.type(
+        screen.getByPlaceholderText("Friend's Full Name"),
+        "Alex Smith"
+      );
+      await user.click(screen.getByRole("button", { name: "Next" }));
+      await fillVehicle(user);
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await waitFor(() => expect(screen.getByText("Thank you!")).toBeInTheDocument());
+      const body = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+      expect(body.referralFriendName).toBe("Alex Smith");
+    });
+
+    it("blames the empty friend's-name field, not the address, when both are empty", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await user.click(
+        screen.getByLabelText("Did you hear about us from a friend?")
+      );
+      // Address and the friend's name are both left empty.
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Friend's full name is required.")).toBeInTheDocument();
+      expect(screen.queryByText("Address is required.")).not.toBeInTheDocument();
+    });
+
+    it("doesn't blame the friend's-name field for an unrelated empty field further down the form", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await fillAddress(user);
+      await user.click(
+        screen.getByLabelText("Did you hear about us from a friend?")
+      );
+      await user.type(
+        screen.getByPlaceholderText("Friend's Full Name"),
+        "Alex Smith"
+      );
+      // Years licensed, date of birth, etc. are all left empty.
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(
+        screen.queryByText("Friend's full name is required.")
+      ).not.toBeInTheDocument();
+    });
+
+    it("submits an empty referral friend name when the checkbox is left unchecked", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep3(user);
+      await fillVehicle(user);
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await waitFor(() => expect(screen.getByText("Thank you!")).toBeInTheDocument());
+      const body = JSON.parse((fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body);
+      expect(body.referralFriendName).toBe("");
+    });
+  });
+
   describe("save & resume", () => {
     const draftPrimaryDriver = {
       firstName: "Resumed",

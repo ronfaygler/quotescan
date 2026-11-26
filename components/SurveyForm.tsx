@@ -124,6 +124,8 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showValidation, setShowValidation] = useState(false);
+  const [addressMissing, setAddressMissing] = useState(false);
+  const [friendNameMissing, setFriendNameMissing] = useState(false);
   const [invalidMessage, setInvalidMessage] = useState<string | null>(null);
   const firstInvalidCapturedRef = useRef(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -141,6 +143,8 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     phone: "",
   });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [referredByFriend, setReferredByFriend] = useState(false);
+  const [friendFullName, setFriendFullName] = useState("");
   const termsModalRef = useRef<InfoModalHandle>(null);
   const [drivers, setDrivers] = useState<Driver[]>([{ ...EMPTY_DRIVER }]);
   const [vehicles, setVehicles] = useState<Vehicle[]>([{ ...EMPTY_VEHICLE }]);
@@ -282,11 +286,26 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     // browser's native validation gets a chance to report a different
     // field first — address must always win when it's the one missing.
     if (step === 2) {
+      // Checked ahead of the address, and flagged separately from
+      // showValidation, so a blank friend's name is reported (and
+      // highlighted) on its own instead of being masked by the address
+      // check or blaming some other unrelated empty field further down.
+      if (referredByFriend && !friendFullName.trim()) {
+        setFriendNameMissing(true);
+        setInvalidMessage("Friend's full name is required.");
+        return;
+      }
+      setFriendNameMissing(false);
       if (!primaryDriver.address.trim()) {
-        setShowValidation(true);
+        // Flagged separately from showValidation, which drives every other
+        // field's native :invalid styling — otherwise every other empty
+        // required field (e.g. the friend's name) would turn red too, even
+        // though the only problem reported is the missing address.
+        setAddressMissing(true);
         setInvalidMessage("Address is required.");
         return;
       }
+      setAddressMissing(false);
       // Address is fine — now trigger native validation for the rest of
       // step 2's fields (it was skipped because of noValidate).
       if (!e.currentTarget.reportValidity()) return;
@@ -311,6 +330,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
       termsVersion: TERMS_VERSION,
       drivers,
       vehicles,
+      referralFriendName: referredByFriend ? friendFullName : "",
     };
     try {
       const res = await fetch("/api/submit-survey", {
@@ -494,13 +514,55 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
       {step === 2 && (
         <div className="space-y-6">
           <div>
+            <div className="flex items-center gap-2">
+              <input
+                id="referredByFriend"
+                type="checkbox"
+                checked={referredByFriend}
+                onChange={(e) => {
+                  setReferredByFriend(e.target.checked);
+                  if (!e.target.checked) setFriendNameMissing(false);
+                }}
+                className="h-5 w-5 shrink-0 rounded border-2 border-zinc-400 text-indigo-600 focus:ring-2 focus:ring-indigo-200"
+              />
+              <label htmlFor="referredByFriend" className="text-sm text-zinc-700">
+                Did you hear about us from a friend?
+              </label>
+            </div>
+            {referredByFriend && (
+              <div className="mt-2">
+                <label className="sr-only" htmlFor="friendFullName">
+                  Friend&apos;s full name
+                </label>
+                <input
+                  id="friendFullName"
+                  className={
+                    friendNameMissing
+                      ? `${baseInputClass} border-red-400 ring-2 ring-red-100`
+                      : baseInputClass
+                  }
+                  required
+                  placeholder="Friend's Full Name"
+                  value={friendFullName}
+                  onChange={(e) => {
+                    setFriendFullName(e.target.value);
+                    if (e.target.value.trim()) setFriendNameMissing(false);
+                  }}
+                />
+              </div>
+            )}
+          </div>
+          <div>
             <label className={labelClass} htmlFor="address">Address</label>
             <AddressField
               id="address"
               value={primaryDriver.address}
-              onChange={(address) => setPrimaryDriver((p) => ({ ...p, address }))}
+              onChange={(address) => {
+                setPrimaryDriver((p) => ({ ...p, address }));
+                if (address.trim()) setAddressMissing(false);
+              }}
               required
-              invalid={showValidation && !primaryDriver.address.trim()}
+              invalid={addressMissing}
             />
             <p className="mt-1 text-xs text-zinc-500">
               Addresses in the USA only.
