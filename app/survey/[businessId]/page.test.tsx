@@ -7,6 +7,11 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+const { recordVisitMock } = vi.hoisted(() => ({ recordVisitMock: vi.fn() }));
+vi.mock("@/lib/visit-tracking", () => ({
+  recordVisit: recordVisitMock,
+}));
+
 import BusinessLandingPage, { generateMetadata } from "./page";
 import { notFound } from "next/navigation";
 
@@ -34,10 +39,21 @@ describe("BusinessLandingPage", () => {
     }
   });
 
-  it("calls notFound for an unknown business slug", async () => {
+  it("records a visit for a known business slug", async () => {
+    recordVisitMock.mockClear();
+    await BusinessLandingPage({
+      params: Promise.resolve({ businessId: "test-business" }),
+    });
+
+    expect(recordVisitMock).toHaveBeenCalledWith("test-business");
+  });
+
+  it("calls notFound for an unknown business slug and does not record a visit", async () => {
+    recordVisitMock.mockClear();
     await expect(
       BusinessLandingPage({ params: Promise.resolve({ businessId: "nope" }) })
     ).rejects.toThrow("NEXT_NOT_FOUND");
     expect(notFound).toHaveBeenCalled();
+    expect(recordVisitMock).not.toHaveBeenCalled();
   });
 });

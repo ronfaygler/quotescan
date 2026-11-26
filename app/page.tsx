@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import HomeContent from "@/components/HomeContent";
 import { buildInsuranceAgencySchema } from "@/lib/structured-data";
+import { recordVisit } from "@/lib/visit-tracking";
 
 export const metadata: Metadata = {
   title: "California Auto Insurance Quotes | MAIB Insurance Services",
@@ -9,7 +10,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
 };
 
-export default function Home() {
+export default async function Home() {
+  await recordVisit("direct");
+
   return (
     <>
       <script

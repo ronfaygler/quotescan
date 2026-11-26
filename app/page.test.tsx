@@ -1,9 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+
+const { recordVisitMock } = vi.hoisted(() => ({ recordVisitMock: vi.fn() }));
+vi.mock("@/lib/visit-tracking", () => ({
+  recordVisit: recordVisitMock,
+}));
 
 import Home, { metadata } from "./page";
 import { COMPANY_LICENSE_NUMBER } from "@/lib/company-contact";
 import { FAQ_ITEMS } from "@/lib/faq-data";
+
+async function renderHome() {
+  return render(await Home());
+}
 
 describe("Home metadata", () => {
   it("sets a statewide, high-risk/new-driver-aware title and description", () => {
@@ -14,8 +23,8 @@ describe("Home metadata", () => {
 });
 
 describe("Home", () => {
-  it("renders InsuranceAgency structured data referencing the CA license number", () => {
-    const { container } = render(<Home />);
+  it("renders InsuranceAgency structured data referencing the CA license number", async () => {
+    const { container } = await renderHome();
 
     const script = container.querySelector(
       'script[type="application/ld+json"]'
@@ -26,14 +35,14 @@ describe("Home", () => {
     expect(json.identifier.value).toBe(COMPANY_LICENSE_NUMBER);
   });
 
-  it("renders the FAQ section so Google/AI search can find direct answers", () => {
-    render(<Home />);
+  it("renders the FAQ section so Google/AI search can find direct answers", async () => {
+    await renderHome();
 
     expect(screen.getByText(FAQ_ITEMS[0].question)).toBeInTheDocument();
   });
 
-  it("renders a sticky nav bar linking to FAQ, Contact, and the quote form", () => {
-    render(<Home />);
+  it("renders a sticky nav bar linking to FAQ, Contact, and the quote form", async () => {
+    await renderHome();
 
     expect(screen.getByRole("navigation")).toHaveClass("fixed");
     expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "#faq");
@@ -43,8 +52,8 @@ describe("Home", () => {
     );
   });
 
-  it("lifts every quote call-to-action button on hover, matching the nav bar's own quote button", () => {
-    render(<Home />);
+  it("lifts every quote call-to-action button on hover, matching the nav bar's own quote button", async () => {
+    await renderHome();
 
     const ctaLinks = screen.getAllByRole("link", { name: /start.*quote/i });
     for (const link of ctaLinks) {
@@ -52,8 +61,8 @@ describe("Home", () => {
     }
   });
 
-  it("has no separate CONTACT eyebrow label above the Contact heading", () => {
-    render(<Home />);
+  it("has no separate CONTACT eyebrow label above the Contact heading", async () => {
+    await renderHome();
 
     expect(screen.queryByText("CONTACT")).not.toBeInTheDocument();
     expect(
@@ -61,8 +70,8 @@ describe("Home", () => {
     ).toHaveClass("font-bold", "sm:text-2xl");
   });
 
-  it("renders the hero headline", () => {
-    render(<Home />);
+  it("renders the hero headline", async () => {
+    await renderHome();
 
     expect(
       screen.getByRole("heading", {
@@ -72,8 +81,8 @@ describe("Home", () => {
     ).toBeInTheDocument();
   });
 
-  it("links every quote CTA to the direct quote form, not a specific partner", () => {
-    render(<Home />);
+  it("links every quote CTA to the direct quote form, not a specific partner", async () => {
+    await renderHome();
 
     const ctaLinks = screen.getAllByRole("link", { name: /start.*quote/i });
     expect(ctaLinks.length).toBeGreaterThanOrEqual(2);
@@ -82,8 +91,8 @@ describe("Home", () => {
     }
   });
 
-  it("renders the hero background image", () => {
-    render(<Home />);
+  it("renders the hero background image", async () => {
+    await renderHome();
 
     const heroSection = screen.getByTestId("hero-section");
     const backgroundImg = heroSection.querySelector("img");
@@ -91,8 +100,8 @@ describe("Home", () => {
     expect(backgroundImg).toHaveAttribute("src", expect.stringContaining("background.jpg"));
   });
 
-  it("renders all four feature cards, including the high-risk/new-driver specialty", () => {
-    render(<Home />);
+  it("renders all four feature cards, including the high-risk/new-driver specialty", async () => {
+    await renderHome();
 
     expect(screen.getByText(/great rates/i)).toBeInTheDocument();
     expect(screen.getByText(/fast & easy/i)).toBeInTheDocument();
@@ -102,53 +111,53 @@ describe("Home", () => {
     expect(screen.getByText(/all of california/i)).toBeInTheDocument();
   });
 
-  it("does not make unsupported guarantee or 2-minute-quote claims", () => {
-    render(<Home />);
+  it("does not make unsupported guarantee or 2-minute-quote claims", async () => {
+    await renderHome();
 
     expect(screen.queryByText(/guaranteed/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/2 minutes/i)).not.toBeInTheDocument();
   });
 
-  it("shows the phone number as a tel link", () => {
-    render(<Home />);
+  it("shows the phone number as a tel link", async () => {
+    await renderHome();
 
     const telLink = screen.getByRole("link", { name: /\(747\) 777-8977/ });
     expect(telLink).toHaveAttribute("href", "tel:+17477778977");
   });
 
-  it("does not show a WhatsApp link", () => {
-    render(<Home />);
+  it("does not show a WhatsApp link", async () => {
+    await renderHome();
 
     expect(
       screen.queryByRole("link", { name: /whatsapp/i })
     ).not.toBeInTheDocument();
   });
 
-  it("shows the company's insurance license number in the footer", () => {
-    render(<Home />);
+  it("shows the company's insurance license number in the footer", async () => {
+    await renderHome();
 
     expect(screen.getByRole("contentinfo")).toHaveTextContent(
       `License #${COMPANY_LICENSE_NUMBER}`
     );
   });
 
-  it("shows the company email address itself as a mailto link", () => {
-    render(<Home />);
+  it("shows the company email address itself as a mailto link", async () => {
+    await renderHome();
 
     const emailLink = screen.getByRole("link", { name: "maibins@yahoo.com" });
     expect(emailLink).toHaveAttribute("href", "mailto:maibins@yahoo.com");
   });
 
-  it("does not show a separate 'Email Us' button", () => {
-    render(<Home />);
+  it("does not show a separate 'Email Us' button", async () => {
+    await renderHome();
 
     expect(
       screen.queryByRole("link", { name: /email us/i })
     ).not.toBeInTheDocument();
   });
 
-  it("shows the four feature cards two per row even on mobile, matching the desktop order", () => {
-    const { container } = render(<Home />);
+  it("shows the four feature cards two per row even on mobile, matching the desktop order", async () => {
+    const { container } = await renderHome();
 
     const grid = container.querySelector("section .grid");
     expect(grid).not.toBeNull();
@@ -163,8 +172,15 @@ describe("Home", () => {
     ]);
   });
 
-  it("sizes the hero trust pills to fit side by side on mobile, not stacked", () => {
-    render(<Home />);
+  it("records a direct visit", async () => {
+    recordVisitMock.mockClear();
+    await renderHome();
+
+    expect(recordVisitMock).toHaveBeenCalledWith("direct");
+  });
+
+  it("sizes the hero trust pills to fit side by side on mobile, not stacked", async () => {
+    await renderHome();
 
     const pill = screen.getByText("Licensed Across California");
     expect(pill).toHaveClass("text-xs");

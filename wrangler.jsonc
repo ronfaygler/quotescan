@@ -13,6 +13,14 @@
   "vars": {
     "GOOGLE_SERVICE_ACCOUNT_EMAIL": "new-leads@quotescan-509210.iam.gserviceaccount.com"
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "quotescan-analytics",
+      "database_id": "672f21f3-880d-4d1b-aca1-6ec3dff941ba",
+      "migrations_dir": "migrations"
+    }
+  ],
   "observability": {
     "logs": {
       "enabled": true,
