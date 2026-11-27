@@ -1,9 +1,13 @@
 // Next.js's <Link> prefetches routes as soon as they're in the viewport,
 // which re-renders the target page's Server Component on the server (side
 // effects included) without a real visitor behind it. Prefetch requests
-// carry this header; skip tracking for them.
+// carry one of these headers depending on the prefetch strategy Next.js
+// picks (whole-page vs. per-segment); skip tracking for either.
 export function isPrefetchRequest(requestHeaders: Headers): boolean {
-  return requestHeaders.get("next-router-prefetch") === "1";
+  return (
+    requestHeaders.get("next-router-prefetch") === "1" ||
+    requestHeaders.has("next-router-segment-prefetch")
+  );
 }
 
 export async function recordVisit(businessId: string): Promise<void> {

@@ -50,4 +50,12 @@ describe("isPrefetchRequest", () => {
 
     expect(isPrefetchRequest(new Headers())).toBe(false);
   });
+
+  it("is true for Next.js's segment-prefetch header (used by in-viewport Link prefetching)", async () => {
+    const { isPrefetchRequest } = await import("./visit-tracking");
+
+    expect(
+      isPrefetchRequest(new Headers({ "next-router-segment-prefetch": "/" }))
+    ).toBe(true);
+  });
 });
