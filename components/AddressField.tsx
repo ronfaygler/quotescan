@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const GOOGLE_PLACES_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_PLACES_API_KEY;
+const SUGGESTION_DEBOUNCE_MS = 300;
 
 declare global {
   interface Window {
@@ -42,77 +43,89 @@ interface AddressFieldProps {
   invalid?: boolean;
 }
 
-// Falls back to a plain text input when no Google Places API key is configured.
+interface Suggestion {
+  label: string;
+  placePrediction: google.maps.places.PlacePrediction;
+}
+
+// Renders a plain text input (never Google's own `PlaceAutocompleteElement`
+// widget) and, when a Google Places API key is configured, fetches
+// suggestions ourselves and shows them in a normal list that we fully
+// control. The widget's own prediction dropdown takes over the entire
+// screen on narrow/mobile viewports — undocumented, with no CSS or property
+// to turn it off — so this field talks to the same underlying Places data
+// API directly instead of using that widget.
 export default function AddressField({ value, onChange, required, id, invalid }: AddressFieldProps) {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
-    if (!GOOGLE_PLACES_API_KEY || !containerRef.current) return;
+    if (!GOOGLE_PLACES_API_KEY) return;
+    if (!value.trim()) {
+      setSuggestions([]);
+      return;
+    }
 
-    let element: google.maps.places.PlaceAutocompleteElement | undefined;
-    let selectListener: ((e: Event) => void) | undefined;
-    let inputListener: ((e: Event) => void) | undefined;
-    let cancelled = false;
+    const requestId = ++requestIdRef.current;
+    const timeoutId = setTimeout(async () => {
+      ensureGoogleMapsBootstrap();
+      const lib = (await window.google!.maps.importLibrary("places")) as google.maps.PlacesLibrary;
+      if (requestId !== requestIdRef.current) return;
 
-    ensureGoogleMapsBootstrap();
+      // A session covers every keystroke's request up to the one
+      // fetchFields call on the place the user eventually picks; reusing a
+      // token past that (or never creating one) bills each request
+      // individually instead of as one session.
+      sessionTokenRef.current ??= new lib.AutocompleteSessionToken();
 
-    window.google!.maps.importLibrary("places").then((lib) => {
-      if (cancelled || !containerRef.current) return;
-      const { PlaceAutocompleteElement } = lib as google.maps.PlacesLibrary;
-      element = new PlaceAutocompleteElement({
-        includedRegionCodes: ["us"],
-      });
-      if (id) element.id = id;
-      element.style.width = "100%";
-      element.noInputIcon = true;
-      // The widget's own clear button has no light/dark styling hook exposed
-      // via ::part(), so on a device in dark mode it renders as an
-      // unstyleable black rectangle next to the (correctly light) input.
-      // Hiding it is the only way to keep this field looking consistent;
-      // the field can still be cleared with backspace.
-      element.noClearButton = true;
-      // The widget is recreated on every mount (e.g. navigating back to this
-      // step), so it must be seeded with whatever was already saved.
-      element.value = value;
-      containerRef.current.appendChild(element);
+      let result: { suggestions: google.maps.places.AutocompleteSuggestion[] };
+      try {
+        result = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: value,
+          includedRegionCodes: ["us"],
+          sessionToken: sessionTokenRef.current,
+        });
+      } catch {
+        return;
+      }
+      if (requestId !== requestIdRef.current) return;
 
-      // Selecting a suggestion gives the nicely formatted address...
-      selectListener = async (e: Event) => {
-        const { placePrediction } = e as unknown as {
-          placePrediction: google.maps.places.PlacePrediction;
-        };
-        const place = placePrediction.toPlace();
-        await place.fetchFields({ fields: ["formattedAddress"] });
-        if (place.formattedAddress) onChange(place.formattedAddress);
-      };
-      element.addEventListener("gmp-select", selectListener);
+      setSuggestions(
+        result.suggestions
+          .filter((s) => s.placePrediction)
+          .map((s) => ({
+            label: s.placePrediction!.text.toString(),
+            placePrediction: s.placePrediction!,
+          }))
+      );
+      setOpen(true);
+    }, SUGGESTION_DEBOUNCE_MS);
 
-      // ...but plain typing (without picking a suggestion) must still be
-      // saved, otherwise the address is silently lost on submit — including
-      // the user clearing the field entirely. Only a synthetic, empty
-      // "input" event is ignored: the widget can fire one of those on blur
-      // when no suggestion was confirmed, which would otherwise wipe out
-      // whatever was already saved right as the user moves on (e.g.
-      // clicking Next). A real keystroke always dispatches an InputEvent,
-      // so that's what distinguishes the two.
-      inputListener = (e: Event) => {
-        const typed = element!.value;
-        if (typed || e instanceof InputEvent) onChange(typed);
-      };
-      element.addEventListener("input", inputListener);
-    });
+    return () => clearTimeout(timeoutId);
+  }, [value]);
 
-    return () => {
-      cancelled = true;
-      if (element && selectListener) element.removeEventListener("gmp-select", selectListener);
-      if (element && inputListener) element.removeEventListener("input", inputListener);
-      element?.remove();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    function handlePointerDown(e: PointerEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, []);
 
-  if (GOOGLE_PLACES_API_KEY) {
-    return <div ref={containerRef} className={invalid ? "address-invalid" : undefined} />;
+  async function selectSuggestion(suggestion: Suggestion) {
+    const place = suggestion.placePrediction.toPlace();
+    await place.fetchFields({ fields: ["formattedAddress"] });
+    if (place.formattedAddress) onChange(place.formattedAddress);
+    setSuggestions([]);
+    setOpen(false);
+    // The session just spent on fetchFields is no longer valid — the next
+    // keystroke starts a new one.
+    sessionTokenRef.current = null;
   }
 
   const invalidClass = invalid
@@ -120,14 +133,33 @@ export default function AddressField({ value, onChange, required, id, invalid }:
     : "border-zinc-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100";
 
   return (
-    <input
-      id={id}
-      type="text"
-      required={required}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder="Street address, city, state, ZIP"
-      className={`w-full rounded-md border bg-white px-3 py-2 text-base text-zinc-900 focus:outline-none ${invalidClass}`}
-    />
+    <div ref={containerRef} className="relative">
+      <input
+        id={id}
+        type="text"
+        required={required}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => suggestions.length > 0 && setOpen(true)}
+        placeholder="Street address, city, state, ZIP"
+        autoComplete="off"
+        className={`w-full rounded-md border bg-white px-3 py-2 text-base text-zinc-900 focus:outline-none ${invalidClass}`}
+      />
+      {GOOGLE_PLACES_API_KEY && open && suggestions.length > 0 && (
+        <ul className="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-md border border-zinc-200 bg-white shadow-lg">
+          {suggestions.map((suggestion) => (
+            <li key={suggestion.placePrediction.placeId}>
+              <button
+                type="button"
+                onClick={() => selectSuggestion(suggestion)}
+                className="block w-full px-3 py-2 text-left text-sm text-zinc-900 hover:bg-indigo-50"
+              >
+                {suggestion.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
