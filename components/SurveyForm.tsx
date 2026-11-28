@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import AddressField from "./AddressField";
+import AddressField, { preloadGooglePlacesLibrary } from "./AddressField";
 import DateOfBirthSelect from "./DateOfBirthSelect";
 import InfoModal, { type InfoModalHandle } from "./InfoModal";
 import LeaveFormDialog from "./LeaveFormDialog";
@@ -170,6 +170,15 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     skipNextAutosaveRef.current = true;
     setDraftDecided(true);
   }
+
+  // The address field (step 2) only mounts, and so only starts loading the
+  // Google Places widget's script, once the user reaches it — which is also
+  // the moment they're about to type into it. Warming it as soon as the form
+  // mounts means it's ready by then instead of visibly loading in front of
+  // the user.
+  useEffect(() => {
+    preloadGooglePlacesLibrary();
+  }, []);
 
   // Guarded on draftResolved so we never overwrite the stored draft with the
   // form's blank initial state while the resume dialog is still pending.

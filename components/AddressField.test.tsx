@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import AddressField from "./AddressField";
+import AddressField, { preloadGooglePlacesLibrary } from "./AddressField";
 
 describe("AddressField", () => {
   it("renders a text input with the given value", () => {
@@ -32,5 +32,9 @@ describe("AddressField", () => {
     render(<AddressField value="" onChange={() => {}} />);
 
     expect(screen.getByPlaceholderText(/street address/i)).not.toBeRequired();
+  });
+
+  it("does nothing when preloaded without a configured Google Places API key", () => {
+    expect(() => preloadGooglePlacesLibrary()).not.toThrow();
   });
 });

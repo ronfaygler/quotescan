@@ -177,6 +177,14 @@ describe("AddressField with Google Places configured", () => {
     expect(onChange).toHaveBeenCalledWith("");
   });
 
+  it("preloads the places library ahead of the field mounting, so it's warm by the time the user reaches it", async () => {
+    const { preloadGooglePlacesLibrary } = await import("./AddressField");
+
+    preloadGooglePlacesLibrary();
+
+    expect(importLibraryMock).toHaveBeenCalledWith("places");
+  });
+
   it("does not render an element if unmounted before the places library resolves", async () => {
     let resolveImportLibrary: (lib: unknown) => void = () => {};
     importLibraryMock.mockImplementation(

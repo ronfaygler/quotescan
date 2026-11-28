@@ -26,6 +26,7 @@ body {
 /* Match the Google Places autocomplete field to the rest of the form's inputs. */
 gmp-place-autocomplete {
   box-sizing: border-box;
+  position: relative;
 }
 
 gmp-place-autocomplete::part(input) {
@@ -49,4 +50,19 @@ gmp-place-autocomplete::part(input):focus {
 .address-invalid gmp-place-autocomplete::part(input) {
   border-color: #f87171;
   box-shadow: 0 0 0 2px #fee2e2;
+}
+
+/* On narrow viewports the widget's predictions list defaults to covering the
+   full screen while loading/typing, which can look like the page has
+   frozen or the site is down. Pin it back to a normal dropdown anchored
+   under the input instead. */
+gmp-place-autocomplete::part(prediction-list) {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  bottom: auto;
+  width: 100%;
+  max-height: 50vh;
+  overflow-y: auto;
 }

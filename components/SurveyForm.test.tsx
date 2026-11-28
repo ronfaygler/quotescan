@@ -14,6 +14,8 @@ vi.mock("@/lib/decode-vin", () => ({
 // Mirrors the real production AddressField (the Google Places widget branch,
 // which has no native `required` support) rather than its plain-input
 // fallback, so SurveyForm's own manual address check is what's under test.
+const preloadGooglePlacesLibraryMock = vi.hoisted(() => vi.fn());
+
 vi.mock("./AddressField", () => ({
   default: ({
     id,
@@ -34,6 +36,7 @@ vi.mock("./AddressField", () => ({
       onChange={(e) => onChange(e.target.value)}
     />
   ),
+  preloadGooglePlacesLibrary: preloadGooglePlacesLibraryMock,
 }));
 
 const decodeVinMock = vi.mocked(decodeVin);
@@ -89,6 +92,7 @@ async function fillVehicle(user: ReturnType<typeof userEvent.setup>) {
 describe("SurveyForm", () => {
   beforeEach(() => {
     decodeVinMock.mockReset();
+    preloadGooglePlacesLibraryMock.mockReset();
     localStorage.clear();
     vi.stubGlobal(
       "fetch",
@@ -112,6 +116,12 @@ describe("SurveyForm", () => {
     expect(
       screen.queryByPlaceholderText(/street address/i)
     ).not.toBeInTheDocument();
+  });
+
+  it("preloads the Google Places library on mount, before the address field on step 2 is reached", () => {
+    render(<SurveyForm businessId="test-business" />);
+
+    expect(preloadGooglePlacesLibraryMock).toHaveBeenCalled();
   });
 
   it("shows the terms of use text in a modal without checking the box", async () => {

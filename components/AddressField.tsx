@@ -22,6 +22,18 @@ function ensureGoogleMapsBootstrap(): void {
   document.head.appendChild(script);
 }
 
+// The widget's library only starts loading once AddressField itself mounts,
+// which (in this app) is step 2 of the survey — right as the user is about
+// to type into it. Calling this as early as step 1 mounts warms the same
+// `google.maps.importLibrary("places")` cache the field's own effect reads
+// from, so by the time the user reaches the field it initializes instantly
+// instead of visibly loading in front of them.
+export function preloadGooglePlacesLibrary(): void {
+  if (!GOOGLE_PLACES_API_KEY) return;
+  ensureGoogleMapsBootstrap();
+  window.google!.maps.importLibrary("places");
+}
+
 interface AddressFieldProps {
   value: string;
   onChange: (value: string) => void;
