@@ -58,4 +58,28 @@ describe("isPrefetchRequest", () => {
       isPrefetchRequest(new Headers({ "next-router-segment-prefetch": "/" }))
     ).toBe(true);
   });
+
+  it("is true for Chrome's Speculation Rules prefetch header", async () => {
+    const { isPrefetchRequest } = await import("./visit-tracking");
+
+    expect(
+      isPrefetchRequest(new Headers({ "sec-purpose": "prefetch" }))
+    ).toBe(true);
+  });
+
+  it("is true for Chrome's Speculation Rules prerender header", async () => {
+    const { isPrefetchRequest } = await import("./visit-tracking");
+
+    expect(
+      isPrefetchRequest(new Headers({ "sec-purpose": "prefetch;prerender" }))
+    ).toBe(true);
+  });
+
+  it("is true for the legacy Purpose: prefetch header (Firefox link prefetching)", async () => {
+    const { isPrefetchRequest } = await import("./visit-tracking");
+
+    expect(isPrefetchRequest(new Headers({ purpose: "prefetch" }))).toBe(
+      true
+    );
+  });
 });
