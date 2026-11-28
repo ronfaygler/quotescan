@@ -41,6 +41,15 @@ const logoImage = (
 export default function SiteLogo() {
   const pathname = usePathname();
 
+  // Admin pages aren't part of the public marketing funnel, so there's no
+  // "back to the landing page" link to offer here - and offering one is
+  // actively harmful: this logo sits in the viewport on every page load, so
+  // Next.js prefetches its target as soon as an admin page (e.g. the
+  // analytics dashboard) renders, logging a phantom site visit every time.
+  if (pathname.startsWith("/admin")) {
+    return null;
+  }
+
   if (isHomeLikePage(pathname)) {
     return (
       <button

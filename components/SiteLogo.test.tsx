@@ -138,4 +138,11 @@ describe("SiteLogo", () => {
 
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("href", "/");
   });
+
+  it("renders nothing on admin pages", () => {
+    renderAt("/admin/analytics");
+
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
 });
