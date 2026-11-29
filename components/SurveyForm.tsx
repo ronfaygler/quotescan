@@ -548,9 +548,10 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
                   className={
                     friendNameMissing
                       ? `${baseInputClass} border-red-400 ring-2 ring-red-100`
-                      : baseInputClass
+                      : inputClass
                   }
                   required
+                  pattern={PERSON_NAME_PATTERN}
                   placeholder="Friend's Full Name"
                   value={friendFullName}
                   onChange={(e) => {

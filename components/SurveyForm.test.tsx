@@ -504,6 +504,31 @@ describe("SurveyForm", () => {
     expect(screen.getByLabelText("Full name")).toHaveValue("John Smith");
   });
 
+  it("rejects an additional driver's full name containing digits, the same as the last name field", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep2(user);
+    await fillAddress(user);
+    await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+    await fillDateOfBirth(user);
+    await user.type(screen.getByLabelText("Driver license number"), "D123");
+
+    await user.click(screen.getByRole("button", { name: "+ Add driver" }));
+    await user.type(screen.getByLabelText("Full name"), "J0hn Smith");
+
+    const driver2 = screen.getByText("Driver 2").closest("div")!;
+    await user.selectOptions(within(driver2).getByLabelText("Relationship"), "Spouse");
+    await user.selectOptions(within(driver2).getByLabelText("Years licensed"), "5+");
+    await user.selectOptions(within(driver2).getByLabelText("Month"), "01");
+    await user.selectOptions(within(driver2).getByLabelText("Day"), "01");
+    await user.selectOptions(within(driver2).getByLabelText("Year"), "1990");
+    await user.type(within(driver2).getByLabelText("Driver license number"), "D456");
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(screen.getByText("Enter a valid full name.")).toBeInTheDocument();
+  });
+
   it("moves to step 3 with the vehicle fields", async () => {
     const user = userEvent.setup();
     render(<SurveyForm businessId="test-business" />);
@@ -825,6 +850,34 @@ describe("SurveyForm", () => {
       expect(screen.getByText("Enter a valid first name.")).toBeInTheDocument();
     });
 
+    it("rejects a first name with non-English letters", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await user.type(screen.getByLabelText("First name"), "José");
+      await user.type(screen.getByLabelText("Last name"), "Doe");
+      await user.type(screen.getByLabelText("Email"), "jane@example.com");
+      await user.type(screen.getByLabelText("Phone"), "5551234567");
+      await user.click(screen.getByLabelText(/I agree to the Terms of Use/));
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Enter a valid first name.")).toBeInTheDocument();
+    });
+
+    it("rejects a last name with non-English letters, same as the first name", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await user.type(screen.getByLabelText("First name"), "Jane");
+      await user.type(screen.getByLabelText("Last name"), "José");
+      await user.type(screen.getByLabelText("Email"), "jane@example.com");
+      await user.type(screen.getByLabelText("Phone"), "5551234567");
+      await user.click(screen.getByLabelText(/I agree to the Terms of Use/));
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Enter a valid last name.")).toBeInTheDocument();
+    });
+
     it("rejects a first or last name shorter than 2 characters", async () => {
       const user = userEvent.setup();
       render(<SurveyForm businessId="test-business" />);
@@ -1070,6 +1123,27 @@ describe("SurveyForm", () => {
 
       expect(screen.getByText("Friend's full name is required.")).toBeInTheDocument();
       expect(screen.queryByText("Address is required.")).not.toBeInTheDocument();
+    });
+
+    it("rejects a friend's full name containing digits, the same as the last name field", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep2(user);
+      await fillAddress(user);
+      await user.selectOptions(screen.getByLabelText("Years licensed"), "5+");
+      await fillDateOfBirth(user);
+      await user.type(screen.getByLabelText("Driver license number"), "D123");
+      await user.click(
+        screen.getByLabelText("Did you hear about us from a friend?")
+      );
+      await user.type(
+        screen.getByPlaceholderText("Friend's Full Name"),
+        "Al3x Smith"
+      );
+
+      await user.click(screen.getByRole("button", { name: "Next" }));
+
+      expect(screen.getByText("Enter a valid friend's full name.")).toBeInTheDocument();
     });
 
     it("doesn't blame the friend's-name field for an unrelated empty field further down the form", async () => {

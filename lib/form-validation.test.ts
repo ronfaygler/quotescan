@@ -84,9 +84,15 @@ describe("INTERNATIONAL_LICENSE_PATTERN", () => {
 });
 
 describe("PERSON_NAME_PATTERN", () => {
-  it("accepts real-world names", () => {
-    for (const name of ["Jane", "O'Brien", "Mary-Jane", "J. R.", "José", "Van der Berg"]) {
+  it("accepts real-world English names", () => {
+    for (const name of ["Jane", "O'Brien", "Mary-Jane", "J. R."]) {
       expect(matches(PERSON_NAME_PATTERN, name)).toBe(true);
+    }
+  });
+
+  it("rejects names with non-English letters", () => {
+    for (const name of ["José", "Иван", "Zoë"]) {
+      expect(matches(PERSON_NAME_PATTERN, name)).toBe(false);
     }
   });
 

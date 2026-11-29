@@ -1,7 +1,8 @@
 // `pattern` attribute values: the browser anchors them (^...$) and compiles
-// them with the v flag, so \p{L} matches letters in any language.
+// them with the v flag. Restricted to the English alphabet - this form is
+// English-only end to end, so names must be too.
 // Requires at least 2 characters total, so a stray single letter doesn't pass.
-export const PERSON_NAME_PATTERN = "(?=.{2,})[\\p{L}' .\\-]*\\p{L}[\\p{L}' .\\-]*";
+export const PERSON_NAME_PATTERN = "(?=.{2,})[A-Za-z' .\\-]*[A-Za-z][A-Za-z' .\\-]*";
 export const VEHICLE_TEXT_PATTERN = "[\\p{L}\\p{N} .\\-\\/]*[\\p{L}\\p{N}][\\p{L}\\p{N} .\\-\\/]*";
 // Covers every US state's format (CA is 1 letter + 7 digits).
 export const LICENSE_NUMBER_PATTERN = "[A-Z0-9]{4,13}";
