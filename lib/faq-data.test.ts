@@ -45,6 +45,13 @@ describe("FAQ_ITEMS", () => {
     expect(lines[2]).toContain(COVERAGE_LABELS["High Limits"]);
   });
 
+  it("answers what happens after submitting the quote form", () => {
+    const item = FAQ_ITEMS.find((f) => /after (submitting|you submit|i submit)/i.test(f.question));
+    expect(item).toBeDefined();
+    expect(item!.answer).toMatch(/call/i);
+    expect(item!.answer).toMatch(/email/i);
+  });
+
   it("uses short hyphens instead of em dashes", () => {
     for (const item of FAQ_ITEMS) {
       expect(item.question).not.toContain("—");

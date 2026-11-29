@@ -32,6 +32,11 @@ export const FAQ_ITEMS: FaqItem[] = [
     question: "What coverage options are available?",
     answer: buildCoverageAnswer(),
   },
+  {
+    question: "What happens after I submit the quote form?",
+    answer:
+      "Our team will get your details and **find the best quote for you**, then **give you a call and an email** to explain everything.",
+  },
 ];
 
 export function buildFaqPageSchema() {
