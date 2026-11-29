@@ -183,7 +183,18 @@ describe("Home", () => {
     recordVisitMock.mockClear();
     await renderHome();
 
-    expect(recordVisitMock).toHaveBeenCalledWith("direct");
+    expect(recordVisitMock).toHaveBeenCalledWith("direct", null);
+  });
+
+  it("passes the x-visitor-id header through to recordVisit", async () => {
+    recordVisitMock.mockClear();
+    headersMock.mockResolvedValueOnce(
+      new Headers({ "x-visitor-id": "visitor-abc" })
+    );
+
+    await renderHome();
+
+    expect(recordVisitMock).toHaveBeenCalledWith("direct", "visitor-abc");
   });
 
   it("does not record a visit for a Next.js Link prefetch request", async () => {

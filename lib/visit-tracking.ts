@@ -20,7 +20,10 @@ export function isPrefetchRequest(requestHeaders: Headers): boolean {
   );
 }
 
-export async function recordVisit(businessId: string): Promise<void> {
+export async function recordVisit(
+  businessId: string,
+  visitorId: string | null
+): Promise<void> {
   try {
     // Imported dynamically (not at module scope) because "cloudflare:workers"
     // only exists inside the workerd runtime; a static import here would
@@ -28,9 +31,9 @@ export async function recordVisit(businessId: string): Promise<void> {
     // build` or in Vitest.
     const { env } = await import("cloudflare:workers");
     await env.DB.prepare(
-      "INSERT INTO site_visits (created_at, business_id) VALUES (?, ?)"
+      "INSERT INTO site_visits (created_at, business_id, visitor_id) VALUES (?, ?, ?)"
     )
-      .bind(new Date().toISOString(), businessId)
+      .bind(new Date().toISOString(), businessId, visitorId)
       .run();
   } catch (error) {
     console.error("Failed to record site visit", error);

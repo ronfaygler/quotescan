@@ -22,8 +22,10 @@ export default async function AnalyticsPage() {
             <tr className="border-b font-semibold">
               <th className="py-2 pr-6">Date</th>
               <th className="py-2 pr-6">Referral</th>
-              <th className="py-2 pr-6">Count</th>
-              <th className="py-2">Total</th>
+              <th className="py-2 pr-6">Unique devices</th>
+              <th className="py-2 pr-6">Total unique devices</th>
+              <th className="py-2 pr-6">Page views</th>
+              <th className="py-2">Total page views</th>
             </tr>
           </thead>
           <tbody>
@@ -33,6 +35,10 @@ export default async function AnalyticsPage() {
                   <tr key={`${day.day}-${source.businessId}`} className="border-b">
                     <td className="py-1 pr-6">{index === 0 ? day.day : ""}</td>
                     <td className="py-1 pr-6">{source.name}</td>
+                    <td className="py-1 pr-6">{source.uniqueDevices}</td>
+                    <td className="py-1 pr-6">
+                      {index === 0 ? day.totalUniqueDevices : ""}
+                    </td>
                     <td className="py-1 pr-6">{source.count}</td>
                     <td className="py-1">{index === 0 ? day.total : ""}</td>
                   </tr>

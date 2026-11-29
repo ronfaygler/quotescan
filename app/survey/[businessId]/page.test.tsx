@@ -52,7 +52,20 @@ describe("BusinessLandingPage", () => {
       params: Promise.resolve({ businessId: "test-business" }),
     });
 
-    expect(recordVisitMock).toHaveBeenCalledWith("test-business");
+    expect(recordVisitMock).toHaveBeenCalledWith("test-business", null);
+  });
+
+  it("passes the x-visitor-id header through to recordVisit", async () => {
+    recordVisitMock.mockClear();
+    headersMock.mockResolvedValueOnce(
+      new Headers({ "x-visitor-id": "visitor-abc" })
+    );
+
+    await BusinessLandingPage({
+      params: Promise.resolve({ businessId: "test-business" }),
+    });
+
+    expect(recordVisitMock).toHaveBeenCalledWith("test-business", "visitor-abc");
   });
 
   it("calls notFound for an unknown business slug and does not record a visit", async () => {

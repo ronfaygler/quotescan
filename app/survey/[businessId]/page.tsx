@@ -22,8 +22,9 @@ export default async function BusinessLandingPage({
 
   if (!businessName) notFound();
 
-  if (!isPrefetchRequest(await headers())) {
-    await recordVisit(businessId);
+  const requestHeaders = await headers();
+  if (!isPrefetchRequest(requestHeaders)) {
+    await recordVisit(businessId, requestHeaders.get("x-visitor-id"));
   }
 
   return <HomeContent ctaHref={`/survey/${businessId}/quote`} />;

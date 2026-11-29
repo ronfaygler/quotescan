@@ -13,26 +13,35 @@ describe("recordVisit", () => {
     vi.clearAllMocks();
   });
 
-  it("inserts a row with the business id and a timestamp", async () => {
+  it("inserts a row with the business id, visitor id, and a timestamp", async () => {
     const { recordVisit } = await import("./visit-tracking");
 
-    await recordVisit("joes-auto-repair");
+    await recordVisit("joes-auto-repair", "visitor-123");
 
     expect(prepareMock).toHaveBeenCalledWith(
       expect.stringContaining("INSERT INTO site_visits")
     );
     expect(bindMock).toHaveBeenCalledWith(
       expect.any(String),
-      "joes-auto-repair"
+      "joes-auto-repair",
+      "visitor-123"
     );
     expect(runMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("stores a null visitor id when none is available", async () => {
+    const { recordVisit } = await import("./visit-tracking");
+
+    await recordVisit("direct", null);
+
+    expect(bindMock).toHaveBeenCalledWith(expect.any(String), "direct", null);
   });
 
   it("does not throw when the database call fails", async () => {
     runMock.mockRejectedValueOnce(new Error("D1 unavailable"));
     const { recordVisit } = await import("./visit-tracking");
 
-    await expect(recordVisit("direct")).resolves.toBeUndefined();
+    await expect(recordVisit("direct", null)).resolves.toBeUndefined();
   });
 });
 

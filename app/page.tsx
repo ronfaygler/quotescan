@@ -12,8 +12,9 @@ export const metadata: Metadata = {
 };
 
 export default async function Home() {
-  if (!isPrefetchRequest(await headers())) {
-    await recordVisit("direct");
+  const requestHeaders = await headers();
+  if (!isPrefetchRequest(requestHeaders)) {
+    await recordVisit("direct", requestHeaders.get("x-visitor-id"));
   }
 
   return (
