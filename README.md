@@ -19,7 +19,7 @@
 ```mermaid
 flowchart LR
     A[Customer scans QR<br/>at partner business] --> B["/survey/joes-auto-repair<br/>Marketing landing page"]
-    B -->|Start My Free Quote| C["/survey/joes-auto-repair/quote<br/>3-step quote form"]
+    B -->|Start my free quote| C["/survey/joes-auto-repair/quote<br/>3-step quote form"]
     C -->|POST /api/submit-survey| D[API route<br/>validates payload]
     D -->|Resend| E[Lead email to agency<br/>tagged with referring business]
 ```

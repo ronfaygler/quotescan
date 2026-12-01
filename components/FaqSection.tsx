@@ -13,7 +13,7 @@ export default function FaqSection() {
           FAQ
         </p>
         <h2 className="mt-2 text-center text-xl font-bold text-zinc-900 sm:text-2xl">
-          Frequently Asked Questions
+          Frequently asked questions
         </h2>
         <dl className="mt-6 space-y-3 sm:mt-8 sm:space-y-4">
           {FAQ_ITEMS.map((item, index) => (

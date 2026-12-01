@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 
 const { recordVisitMock, headersMock } = vi.hoisted(() => ({
   recordVisitMock: vi.fn(),
@@ -73,7 +73,7 @@ describe("Home", () => {
 
     expect(screen.queryByText("CONTACT")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Questions? Talk to Us" })
+      screen.getByRole("heading", { name: "Questions? Talk to us" })
     ).toHaveClass("font-bold", "sm:text-2xl");
   });
 
@@ -83,7 +83,7 @@ describe("Home", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Car Insurance Across California",
+        name: "Car insurance across California",
       })
     ).toBeInTheDocument();
   });
@@ -115,7 +115,9 @@ describe("Home", () => {
     expect(
       screen.getByRole("heading", { name: /high-risk.*new drivers/i })
     ).toBeInTheDocument();
-    expect(screen.getByText(/all of california/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /good drivers discounts/i })
+    ).toBeInTheDocument();
   });
 
   it("does not make unsupported guarantee or 2-minute-quote claims", async () => {
@@ -172,10 +174,10 @@ describe("Home", () => {
 
     const titles = Array.from(grid!.querySelectorAll("h3")).map((el) => el.textContent);
     expect(titles).toEqual([
-      "Great Rates",
-      "Fast & Easy",
-      "High-Risk & New Drivers",
-      "All of California",
+      "Good drivers discounts",
+      "High-risk & new drivers",
+      "Great rates",
+      "Fast & easy",
     ]);
   });
 
@@ -211,7 +213,8 @@ describe("Home", () => {
   it("sizes the hero trust pills to fit side by side on mobile, not stacked", async () => {
     await renderHome();
 
-    const pill = screen.getByText("Licensed Across California");
+    const heroSection = screen.getByTestId("hero-section");
+    const pill = within(heroSection).getByText("Good drivers discounts");
     expect(pill).toHaveClass("text-xs");
     expect(pill).toHaveClass("sm:text-sm");
   });

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 
 const linkClassName =
-  "text-sm font-semibold uppercase tracking-wide text-zinc-900 transition [text-shadow:0_1px_2px_rgba(255,255,255,0.5)] hover:text-indigo-700";
+  "text-sm font-semibold tracking-wide text-zinc-900 transition [text-shadow:0_1px_2px_rgba(255,255,255,0.5)] hover:text-indigo-700";
 
 export default function NavBar({ ctaHref }: { ctaHref: string }) {
   const [open, setOpen] = useState(false);
@@ -16,7 +16,7 @@ export default function NavBar({ ctaHref }: { ctaHref: string }) {
         data-testid="nav-links"
         className={`${open ? "flex" : "hidden"} absolute left-0 top-16 w-full flex-col items-center gap-4 border-b border-white/20 bg-white/90 p-4 backdrop-blur-lg sm:static sm:flex sm:w-auto sm:flex-row sm:items-center sm:gap-10 sm:border-none sm:bg-transparent sm:p-0 sm:backdrop-blur-none`}
       >
-        <a href="#faq" className={linkClassName} onClick={close}>
+        <a href="#faq" className={`${linkClassName} uppercase`} onClick={close}>
           FAQ
         </a>
         <a href="#contact" className={linkClassName} onClick={close}>
@@ -27,7 +27,7 @@ export default function NavBar({ ctaHref }: { ctaHref: string }) {
           className="rounded-full bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-lg"
           onClick={close}
         >
-          Get a Quote
+          Get a quote
         </Link>
       </div>
 

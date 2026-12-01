@@ -186,7 +186,7 @@ for (const viewport of [
 
     const hero = page.getByTestId("hero-section");
     const top = (await hero.getByRole("heading", { level: 1 }).boundingBox())!.y;
-    const lastPill = (await hero.getByText("High-Risk & New Drivers Welcome").boundingBox())!;
+    const lastPill = (await hero.getByText("High-risk & new drivers welcome").boundingBox())!;
     const blockCenter = (top + lastPill.y + lastPill.height) / 2;
 
     expect(blockCenter).toBeLessThanOrEqual(viewport.height / 2 - 30);
@@ -199,7 +199,7 @@ test("hero leaves at least 3rem between the tagline and the quote button", async
   const tagline = (await page.getByText("Great coverage. Great price. Great service.").boundingBox())!;
   const button = (await page
     .getByTestId("hero-section")
-    .getByRole("link", { name: "Start My Free Quote" })
+    .getByRole("link", { name: "Start my free quote" })
     .boundingBox())!;
 
   expect(button.y - (tagline.y + tagline.height)).toBeGreaterThanOrEqual(48);
@@ -226,7 +226,7 @@ for (const viewport of [
     expect(hero!.height).toBeCloseTo(viewport.height * viewport.heightFraction, 0);
 
     const nextSection = await page
-      .getByRole("heading", { name: "Great Rates" })
+      .getByRole("heading", { name: "Great rates" })
       .boundingBox();
     expect(nextSection!.y).toBeGreaterThanOrEqual(hero!.height);
   });
@@ -237,10 +237,10 @@ test("QR landing page leads to the quote form for the same business", async ({
 }) => {
   await page.goto(LANDING);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Car Insurance Across California" })
+    page.getByRole("heading", { level: 1, name: "Car insurance across California" })
   ).toBeVisible();
 
-  await page.getByRole("link", { name: "Start My Free Quote" }).first().click();
+  await page.getByRole("link", { name: "Start my free quote" }).first().click();
 
   await expect(page).toHaveURL(new RegExp(`${QUOTE}$`));
   await expect(page.getByLabel("First name")).toBeVisible();
@@ -273,7 +273,7 @@ test("the direct-visitor quote form's logo returns to /survey/direct and freezes
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Start My Free Quote" }).first().click();
+  await page.getByRole("link", { name: "Start my free quote" }).first().click();
   await expect(page).toHaveURL(/\/survey\/direct\/quote$/);
 
   await page.getByRole("link", { name: "Home", exact: true }).click();

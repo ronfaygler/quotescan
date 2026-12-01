@@ -10,26 +10,26 @@ import { COMPANY_LICENSE_NUMBER } from "@/lib/company-contact";
 
 const FEATURES = [
   {
-    icon: <ShieldCheckIcon />,
-    title: "Great Rates",
-    description: "Coverage built to fit your budget and driving history.",
-  },
-  {
-    icon: <BoltIcon />,
-    title: "Fast & Easy",
-    description:
-      "Submitting your request takes just minutes — our team makes the rest simple and reliable.",
+    icon: <MapPinIcon />,
+    title: "Good drivers discounts",
+    description: "Save more with a clean driving record.",
   },
   {
     icon: <SteeringWheelIcon />,
-    title: "High-Risk & New Drivers",
+    title: "High-risk & new drivers",
     description:
       "We specialize in coverage for high-risk and first-time drivers other insurers turn away.",
   },
   {
-    icon: <MapPinIcon />,
-    title: "All of California",
-    description: "Full coverage, every county, every driver.",
+    icon: <ShieldCheckIcon />,
+    title: "Great rates",
+    description: "Coverage built to fit your budget and driving history.",
+  },
+  {
+    icon: <BoltIcon />,
+    title: "Fast & easy",
+    description:
+      "Submitting your request takes just minutes - our team makes the rest simple and reliable.",
   },
 ];
 
@@ -38,11 +38,11 @@ export default function HomeContent({ ctaHref }: { ctaHref: string }) {
     <div className="flex flex-1 flex-col">
       <NavBar ctaHref={ctaHref} />
       <HeroSection
-        headline="Car Insurance Across California"
+        headline="Car insurance across California"
         subheadline="Great coverage. Great price. Great service."
-        ctaLabel="Start My Free Quote"
+        ctaLabel="Start my free quote"
         ctaHref={ctaHref}
-        trustPoints={["Licensed Across California", "High-Risk & New Drivers Welcome"]}
+        trustPoints={["Good drivers discounts", "High-risk & new drivers welcome"]}
       />
 
       <section className="bg-white px-4 py-10 sm:py-16">
@@ -67,7 +67,7 @@ export default function HomeContent({ ctaHref }: { ctaHref: string }) {
           href={ctaHref}
           className="inline-block rounded-full bg-white px-6 py-3 text-base font-bold text-indigo-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-indigo-50 hover:shadow-xl sm:px-8 sm:py-4 sm:text-lg"
         >
-          Start My Free Quote
+          Start my free quote
         </Link>
       </section>
 

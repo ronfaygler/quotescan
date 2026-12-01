@@ -9,7 +9,7 @@ export default function ContactSection() {
     <section id="contact" className="scroll-mt-16 bg-zinc-50 px-4 py-10 text-center sm:scroll-mt-20 sm:py-16">
       <div className="mx-auto max-w-lg">
         <h2 className="text-xl font-bold text-zinc-900 sm:text-2xl">
-          Questions? Talk to Us
+          Questions? Talk to us
         </h2>
         <div className="mt-5 flex flex-row items-center justify-center gap-4 sm:gap-8">
           <a
