@@ -7,9 +7,18 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+const REAL_BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
 const { recordVisitMock, headersMock } = vi.hoisted(() => ({
   recordVisitMock: vi.fn(),
-  headersMock: vi.fn(async () => new Headers()),
+  headersMock: vi.fn(
+    async () =>
+      new Headers({
+        "user-agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+      })
+  ),
 }));
 vi.mock("@/lib/visit-tracking", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/visit-tracking")>()),
@@ -58,7 +67,10 @@ describe("BusinessLandingPage", () => {
   it("passes the x-visitor-id header through to recordVisit", async () => {
     recordVisitMock.mockClear();
     headersMock.mockResolvedValueOnce(
-      new Headers({ "x-visitor-id": "visitor-abc" })
+      new Headers({
+        "x-visitor-id": "visitor-abc",
+        "user-agent": REAL_BROWSER_USER_AGENT,
+      })
     );
 
     await BusinessLandingPage({
@@ -81,6 +93,22 @@ describe("BusinessLandingPage", () => {
     recordVisitMock.mockClear();
     headersMock.mockResolvedValueOnce(
       new Headers({ "next-router-prefetch": "1" })
+    );
+
+    await BusinessLandingPage({
+      params: Promise.resolve({ businessId: "test-business" }),
+    });
+
+    expect(recordVisitMock).not.toHaveBeenCalled();
+  });
+
+  it("does not record a visit for a known crawler/bot User-Agent", async () => {
+    recordVisitMock.mockClear();
+    headersMock.mockResolvedValueOnce(
+      new Headers({
+        "user-agent":
+          "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)",
+      })
     );
 
     await BusinessLandingPage({

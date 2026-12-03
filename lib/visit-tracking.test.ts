@@ -92,3 +92,43 @@ describe("isPrefetchRequest", () => {
     );
   });
 });
+
+describe("isBotRequest", () => {
+  it("is false for a real browser's User-Agent", async () => {
+    const { isBotRequest } = await import("./visit-tracking");
+
+    expect(
+      isBotRequest(
+        new Headers({
+          "user-agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        })
+      )
+    ).toBe(false);
+  });
+
+  it("is true when there is no User-Agent header at all", async () => {
+    const { isBotRequest } = await import("./visit-tracking");
+
+    expect(isBotRequest(new Headers())).toBe(true);
+  });
+
+  it.each([
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)",
+    "Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)",
+    "Mozilla/5.0 (compatible; SemrushBot/7~bl; +http://www.semrush.com/bot.html)",
+    "Mozilla/5.0 (compatible; MJ12bot/v1.4.8; http://mj12bot.com/)",
+    "Mozilla/5.0 (compatible; DotBot/1.2; +https://opensiteexplorer.org/dotbot)",
+    "Mozilla/5.0+(compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)",
+    "Pingdom.com_bot_version_1.4_(http://www.pingdom.com)",
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "python-requests/2.31.0",
+    "curl/8.4.0",
+    "Go-http-client/1.1",
+  ])("is true for a known bot/crawler/monitor User-Agent: %s", async (ua) => {
+    const { isBotRequest } = await import("./visit-tracking");
+
+    expect(isBotRequest(new Headers({ "user-agent": ua }))).toBe(true);
+  });
+});

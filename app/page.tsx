@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import HomeContent from "@/components/HomeContent";
 import { buildInsuranceAgencySchema } from "@/lib/structured-data";
-import { isPrefetchRequest, recordVisit } from "@/lib/visit-tracking";
+import { isBotRequest, isPrefetchRequest, recordVisit } from "@/lib/visit-tracking";
 
 export const metadata: Metadata = {
   title: "California Auto Insurance Quotes | MAIB Insurance Services",
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default async function Home() {
   const requestHeaders = await headers();
-  if (!isPrefetchRequest(requestHeaders)) {
+  if (!isPrefetchRequest(requestHeaders) && !isBotRequest(requestHeaders)) {
     await recordVisit("direct", requestHeaders.get("x-visitor-id"));
   }
 

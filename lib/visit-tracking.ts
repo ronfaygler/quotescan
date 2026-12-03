@@ -20,6 +20,20 @@ export function isPrefetchRequest(requestHeaders: Headers): boolean {
   );
 }
 
+// Search-engine crawlers, backlink/SEO bots, uptime/monitoring services, and
+// scripted HTTP clients don't persist cookies across requests the way a real
+// browser does, so the middleware mints a brand-new visitor_id for nearly
+// every hit. Left unfiltered, this traffic inflates both page views and
+// "unique devices" far beyond actual visitors - this is what was producing
+// ~50-150 recorded visits/day on days with little or no real traffic.
+const BOT_USER_AGENT_PATTERN =
+  /bot|crawl|spider|slurp|monitor|uptime|pingdom|facebookexternalhit|python-requests|curl\/|wget|go-http-client|headlesschrome|phantomjs|libwww-perl/i;
+
+export function isBotRequest(requestHeaders: Headers): boolean {
+  const userAgent = requestHeaders.get("user-agent");
+  return !userAgent || BOT_USER_AGENT_PATTERN.test(userAgent);
+}
+
 export async function recordVisit(
   businessId: string,
   visitorId: string | null

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { getBusinessName } from "@/lib/businesses";
-import { isPrefetchRequest, recordVisit } from "@/lib/visit-tracking";
+import { isBotRequest, isPrefetchRequest, recordVisit } from "@/lib/visit-tracking";
 import HomeContent from "@/components/HomeContent";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,7 +23,7 @@ export default async function BusinessLandingPage({
   if (!businessName) notFound();
 
   const requestHeaders = await headers();
-  if (!isPrefetchRequest(requestHeaders)) {
+  if (!isPrefetchRequest(requestHeaders) && !isBotRequest(requestHeaders)) {
     await recordVisit(businessId, requestHeaders.get("x-visitor-id"));
   }
 
