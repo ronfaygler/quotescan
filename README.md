@@ -14,6 +14,8 @@
 
 ---
 
+![QuoteScan landing page](public/screenshot.png)
+
 ## How it works
 
 ```mermaid
