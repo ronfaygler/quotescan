@@ -33,12 +33,13 @@ function formatDateMMDDYY(date: Date): string {
 // matter how many rows get appended below, with no need to shift them down.
 const STATUS_COLUMN_INDEX = 6; // zero-based: A..H -> 0..7, G = Status
 
-export const STATUS_OPTIONS = ["pending", "quoted", "sold"];
+export const STATUS_OPTIONS = ["pending", "quoted", "sold", "cancelled"];
 
 const STATUS_COLORS: Record<string, { red: number; green: number; blue: number }> = {
   pending: { red: 1, green: 0.898, blue: 0.6 },
   quoted: { red: 0.792, green: 0.882, blue: 1 },
   sold: { red: 0.788, green: 0.894, blue: 0.745 },
+  cancelled: { red: 0.957, green: 0.78, blue: 0.78 },
 };
 
 const SUMMARY_LABEL_COLUMN_INDEX = 9; // column J
@@ -48,6 +49,7 @@ const SUMMARY_FORMULAS = [
   ["Pending", '=COUNTIF(G:G,"pending")'],
   ["Quoted", '=COUNTIF(G:G,"quoted")'],
   ["Sold", '=COUNTIF(G:G,"sold")'],
+  ["Cancelled", '=COUNTIF(G:G,"cancelled")'],
   ["All", "=COUNTA(A2:A)"],
 ];
 

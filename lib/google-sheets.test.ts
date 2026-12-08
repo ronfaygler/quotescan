@@ -259,7 +259,7 @@ describe("recordLead", () => {
     });
   });
 
-  it("writes a summary panel with Pending/Quoted/Sold/All counts when creating a tab", async () => {
+  it("writes a summary panel with Pending/Quoted/Sold/Cancelled/All counts when creating a tab", async () => {
     const { recordLead } = await import("./google-sheets");
 
     await recordLead(lead);
@@ -271,6 +271,7 @@ describe("recordLead", () => {
       ["Pending", '=COUNTIF(G:G,"pending")'],
       ["Quoted", '=COUNTIF(G:G,"quoted")'],
       ["Sold", '=COUNTIF(G:G,"sold")'],
+      ["Cancelled", '=COUNTIF(G:G,"cancelled")'],
       ["All", "=COUNTA(A2:A)"],
     ]);
   });
@@ -313,7 +314,12 @@ describe("recordLead", () => {
         ];
       })
     );
-    expect([...colorByStatus.keys()].sort()).toEqual(["pending", "quoted", "sold"]);
+    expect([...colorByStatus.keys()].sort()).toEqual([
+      "cancelled",
+      "pending",
+      "quoted",
+      "sold",
+    ]);
     for (const rule of formatRules) {
       expect(rule.addConditionalFormatRule.rule.ranges[0]).toEqual({
         sheetId: 42,
@@ -337,8 +343,9 @@ describe("recordLead", () => {
         { row: 0, endColumnIndex: 11, color: colorByStatus.get("pending") },
         { row: 1, endColumnIndex: 11, color: colorByStatus.get("quoted") },
         { row: 2, endColumnIndex: 11, color: colorByStatus.get("sold") },
+        { row: 3, endColumnIndex: 11, color: colorByStatus.get("cancelled") },
       ])
     );
-    expect(summaryColorCells).toHaveLength(6);
+    expect(summaryColorCells).toHaveLength(8);
   });
 });
