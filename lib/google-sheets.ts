@@ -225,17 +225,10 @@ async function ensureTabExists(
 }
 
 // The Status cell gets its dropdown applied here, right after the row lands,
-// rather than once over a bulk range when the tab is created: Sheets API
-// appends don't reliably carry a pre-existing validation rule onto a freshly
-// inserted row, so re-asserting it per row is what actually keeps every row
-// (old or new) restricted to the same options.
-function parseAppendedRowNumber(
-  updatedRange: string | null | undefined
-): number | undefined {
-  const match = updatedRange?.match(/![A-Za-z]+(\d+)/);
-  return match ? Number(match[1]) : undefined;
-}
-
+// rather than once over a bulk range when the tab is created: inserting a
+// fresh row doesn't carry over a pre-existing validation rule, so
+// re-asserting it per row is what actually keeps every row (old or new)
+// restricted to the same options.
 async function applyStatusDropdown(
   sheets: sheets_v4.Sheets,
   spreadsheetId: string,
@@ -272,30 +265,50 @@ async function applyStatusDropdown(
   });
 }
 
-async function appendRow(
+// Newest leads belong at the top, right under the header, instead of at the
+// bottom: insert a blank row at row 2, write the lead into it, then reapply
+// the Status dropdown there (inserting a row doesn't carry over the
+// existing rows' validation rule).
+async function insertRowAtTop(
   sheets: sheets_v4.Sheets,
   spreadsheetId: string,
   tabName: string,
   sheetId: number | undefined,
   row: string[]
 ): Promise<void> {
-  const res = await sheets.spreadsheets.values.append({
+  if (sheetId === undefined) {
+    await sheets.spreadsheets.values.append({
+      spreadsheetId,
+      range: `'${tabName}'!A:H`,
+      valueInputOption: "RAW",
+      insertDataOption: "OVERWRITE",
+      requestBody: { values: [row] },
+    });
+    return;
+  }
+
+  await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
-    range: `'${tabName}'!A:H`,
+    requestBody: {
+      requests: [
+        {
+          insertDimension: {
+            range: { sheetId, dimension: "ROWS", startIndex: 1, endIndex: 2 },
+            inheritFromBefore: false,
+          },
+        },
+      ],
+    },
+  });
+
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `'${tabName}'!A2:H2`,
     valueInputOption: "RAW",
-    // OVERWRITE fills the next blank row in place instead of performing a
-    // real row-insert — INSERT_ROWS shifts every row/format/validation rule
-    // below the insertion point down by one, which silently detached the
-    // Status dropdown and the background-color rule from new rows every
-    // time a lead came in.
-    insertDataOption: "OVERWRITE",
     requestBody: { values: [row] },
   });
 
-  const rowNumber = parseAppendedRowNumber(res.data.updates?.updatedRange);
-  if (sheetId !== undefined && rowNumber !== undefined) {
-    await applyStatusDropdown(sheets, spreadsheetId, sheetId, rowNumber);
-  }
+  await applyStatusDropdown(sheets, spreadsheetId, sheetId, 2);
 }
 
 export async function recordLead(lead: LeadRow): Promise<void> {
@@ -323,7 +336,7 @@ export async function recordLead(lead: LeadRow): Promise<void> {
   ];
 
   await Promise.all([
-    appendRow(sheets, spreadsheetId, companyTab, companySheetId, row),
-    appendRow(sheets, spreadsheetId, ALL_LEADS_TAB, allLeadsSheetId, row),
+    insertRowAtTop(sheets, spreadsheetId, companyTab, companySheetId, row),
+    insertRowAtTop(sheets, spreadsheetId, ALL_LEADS_TAB, allLeadsSheetId, row),
   ]);
 }

@@ -131,7 +131,7 @@ describe("recordLead", () => {
     expect(addSheetCalls).toHaveLength(0);
   });
 
-  it("appends the same lead row (status defaulted, notes blank) to both the company tab and the All Leads tab", async () => {
+  it("inserts the same lead row (status defaulted, notes blank) as row 2, right after the header, in both the company tab and the All Leads tab", async () => {
     getSpreadsheetMock.mockResolvedValue({
       data: {
         sheets: [
@@ -144,10 +144,24 @@ describe("recordLead", () => {
 
     await recordLead(lead);
 
-    expect(valuesAppendMock).toHaveBeenCalledTimes(2);
-    const ranges = valuesAppendMock.mock.calls.map((call) => call[0].range);
-    expect(ranges).toContain("'All Leads'!A:H");
-    expect(ranges).toContain("'Joe's Auto Repair'!A:H");
+    expect(valuesAppendMock).not.toHaveBeenCalled();
+
+    const insertRequests = batchUpdateMock.mock.calls
+      .map((call) => call[0].requestBody.requests[0].insertDimension)
+      .filter(Boolean);
+    expect(insertRequests).toContainEqual({
+      range: { sheetId: 100, dimension: "ROWS", startIndex: 1, endIndex: 2 },
+      inheritFromBefore: false,
+    });
+    expect(insertRequests).toContainEqual({
+      range: { sheetId: 200, dimension: "ROWS", startIndex: 1, endIndex: 2 },
+      inheritFromBefore: false,
+    });
+
+    expect(valuesUpdateMock).toHaveBeenCalledTimes(2);
+    const ranges = valuesUpdateMock.mock.calls.map((call) => call[0].range);
+    expect(ranges).toContain("'All Leads'!A2:H2");
+    expect(ranges).toContain("'Joe's Auto Repair'!A2:H2");
 
     const expectedRow = [
       "11111111-1111-1111-1111-111111111111",
@@ -159,7 +173,7 @@ describe("recordLead", () => {
       "pending",
       "",
     ];
-    for (const call of valuesAppendMock.mock.calls) {
+    for (const call of valuesUpdateMock.mock.calls) {
       expect(call[0].requestBody.values).toEqual([expectedRow]);
     }
   });
@@ -172,7 +186,11 @@ describe("recordLead", () => {
 
     await recordLead({ ...lead, referralFriendName: "John Smith" });
 
-    for (const call of valuesAppendMock.mock.calls) {
+    const dataRowCalls = valuesUpdateMock.mock.calls.filter((call) =>
+      call[0].range.endsWith("!A2:H2")
+    );
+    expect(dataRowCalls.length).toBeGreaterThan(0);
+    for (const call of dataRowCalls) {
       expect(call[0].requestBody.values[0][7]).toBe(`Friend's name: "John Smith"`);
     }
   });
@@ -185,10 +203,10 @@ describe("recordLead", () => {
 
     await recordLead({ ...lead, company: "A/B:Shop?*[Great]" });
 
-    const call = valuesAppendMock.mock.calls.find(
-      (c) => c[0].range !== "'All Leads'!A:H"
+    const call = valuesUpdateMock.mock.calls.find(
+      (c) => c[0].range.endsWith("!A2:H2") && c[0].range !== "'All Leads'!A2:H2"
     );
-    expect(call?.[0].range).toBe("'A-B-Shop---Great-'!A:H");
+    expect(call?.[0].range).toBe("'A-B-Shop---Great-'!A2:H2");
   });
 
   it("adds the submission date, formatted mm/dd/yy, right after the Lead ID", async () => {
@@ -200,13 +218,13 @@ describe("recordLead", () => {
 
     await recordLead(lead);
 
-    const call = valuesAppendMock.mock.calls.find(
-      (c) => c[0].range === "'All Leads'!A:H"
+    const call = valuesUpdateMock.mock.calls.find(
+      (c) => c[0].range === "'All Leads'!A2:H2"
     );
     expect(call?.[0].requestBody.values[0][1]).toBe("01/03/26");
   });
 
-  it("applies the Status dropdown directly to the row it just appended, in both tabs, even when the tabs already existed", async () => {
+  it("applies the Status dropdown to row 2 right after inserting it, in both tabs, even when the tabs already existed", async () => {
     getSpreadsheetMock.mockResolvedValue({
       data: {
         sheets: [
@@ -215,35 +233,27 @@ describe("recordLead", () => {
         ],
       },
     });
-    valuesAppendMock.mockImplementation(async (req) => {
-      if (req.range === "'All Leads'!A:H") {
-        return { data: { updates: { updatedRange: "'All Leads'!A5:H5" } } };
-      }
-      return {
-        data: { updates: { updatedRange: "'Joe's Auto Repair'!A3:H3" } },
-      };
-    });
     const { recordLead } = await import("./google-sheets");
 
     await recordLead(lead);
 
     // No tabs were created, so every setDataValidation call here is the
-    // per-row one applied right after the append.
+    // per-row one applied right after the insert.
     const validationRanges = batchUpdateMock.mock.calls
       .filter((call) => call[0].requestBody.requests[0].setDataValidation)
       .map((call) => call[0].requestBody.requests[0].setDataValidation.range);
 
     expect(validationRanges).toContainEqual({
       sheetId: 100,
-      startRowIndex: 4,
-      endRowIndex: 5,
+      startRowIndex: 1,
+      endRowIndex: 2,
       startColumnIndex: 6,
       endColumnIndex: 7,
     });
     expect(validationRanges).toContainEqual({
       sheetId: 200,
-      startRowIndex: 2,
-      endRowIndex: 3,
+      startRowIndex: 1,
+      endRowIndex: 2,
       startColumnIndex: 6,
       endColumnIndex: 7,
     });
