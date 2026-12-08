@@ -25,14 +25,22 @@ function createD1Store(db: any): RateLimitStore {
   };
 }
 
-// D1 isn't available under plain `next dev`/Vitest (only inside the
-// workerd runtime), so a storage error here is treated the same way
-// lib/visit-tracking.ts treats one: log it and allow the request, rather
-// than taking down lead submission because analytics/rate-limit storage
-// is unreachable.
+// "cloudflare:workers" isn't available under plain `next dev`/`next
+// build`/Vitest (only inside the workerd runtime) — that's expected, not a
+// real problem, so it's swallowed silently rather than logged, the same way
+// lib/visit-tracking.ts treats it. A genuine D1 failure once we do have
+// `env` (e.g. a real outage in production) still gets logged: allow the
+// request either way, rather than taking down lead submission because
+// rate-limit storage is unreachable.
 export async function checkSubmitRateLimit(key: string): Promise<boolean> {
+  let env;
   try {
-    const { env } = await import("cloudflare:workers");
+    ({ env } = await import("cloudflare:workers"));
+  } catch {
+    return true;
+  }
+
+  try {
     const store = createD1Store(env.DB);
     return await checkRateLimit(store, key, Date.now(), {
       limit: LIMIT,

@@ -43,6 +43,25 @@ describe("recordVisit", () => {
 
     await expect(recordVisit("direct", null)).resolves.toBeUndefined();
   });
+
+  it("does not log an error when cloudflare:workers itself isn't available (plain `next dev`/`next build`/Vitest)", async () => {
+    vi.resetModules();
+    vi.doMock("cloudflare:workers", () => {
+      throw new Error("Cannot find module 'cloudflare:workers'");
+    });
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    try {
+      const { recordVisit } = await import("./visit-tracking");
+
+      await expect(recordVisit("direct", null)).resolves.toBeUndefined();
+      expect(consoleErrorSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.doUnmock("cloudflare:workers");
+      vi.resetModules();
+      consoleErrorSpy.mockRestore();
+    }
+  });
 });
 
 describe("isPrefetchRequest", () => {

@@ -38,12 +38,21 @@ export async function recordVisit(
   businessId: string,
   visitorId: string | null
 ): Promise<void> {
+  // Imported dynamically (not at module scope) because "cloudflare:workers"
+  // only exists inside the workerd runtime; a static import here would
+  // crash every page that imports this module under plain `next dev`/`next
+  // build` or in Vitest. That failure is expected there (not a real
+  // problem), so it's swallowed silently instead of logged — logging it
+  // made Next.js's dev overlay show a scary-looking error on every page
+  // load even though the request itself still succeeded.
+  let env;
   try {
-    // Imported dynamically (not at module scope) because "cloudflare:workers"
-    // only exists inside the workerd runtime; a static import here would
-    // crash every page that imports this module under plain `next dev`/`next
-    // build` or in Vitest.
-    const { env } = await import("cloudflare:workers");
+    ({ env } = await import("cloudflare:workers"));
+  } catch {
+    return;
+  }
+
+  try {
     await env.DB.prepare(
       "INSERT INTO site_visits (created_at, business_id, visitor_id) VALUES (?, ?, ?)"
     )
