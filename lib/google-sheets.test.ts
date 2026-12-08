@@ -146,16 +146,20 @@ describe("recordLead", () => {
 
     expect(valuesAppendMock).not.toHaveBeenCalled();
 
+    // insertRange, scoped to columns A:H, not insertDimension: a plain
+    // row-dimension insert shifts every column, including the J:K summary
+    // panel sitting in those same row positions, misaligning it a little
+    // more on every single lead.
     const insertRequests = batchUpdateMock.mock.calls
-      .map((call) => call[0].requestBody.requests[0].insertDimension)
+      .map((call) => call[0].requestBody.requests[0].insertRange)
       .filter(Boolean);
     expect(insertRequests).toContainEqual({
-      range: { sheetId: 100, dimension: "ROWS", startIndex: 1, endIndex: 2 },
-      inheritFromBefore: false,
+      range: { sheetId: 100, startRowIndex: 1, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: 8 },
+      shiftDimension: "ROWS",
     });
     expect(insertRequests).toContainEqual({
-      range: { sheetId: 200, dimension: "ROWS", startIndex: 1, endIndex: 2 },
-      inheritFromBefore: false,
+      range: { sheetId: 200, startRowIndex: 1, endRowIndex: 2, startColumnIndex: 0, endColumnIndex: 8 },
+      shiftDimension: "ROWS",
     });
 
     expect(valuesUpdateMock).toHaveBeenCalledTimes(2);

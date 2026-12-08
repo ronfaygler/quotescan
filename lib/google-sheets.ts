@@ -294,9 +294,19 @@ async function insertRowAtTop(
     requestBody: {
       requests: [
         {
-          insertDimension: {
-            range: { sheetId, dimension: "ROWS", startIndex: 1, endIndex: 2 },
-            inheritFromBefore: false,
+          // insertRange, scoped to columns A:H, not insertDimension: a plain
+          // row-dimension insert shifts every column, including the J:K
+          // summary panel sitting in those same row positions, leaving an
+          // empty gap there and misaligning it a little more on every lead.
+          insertRange: {
+            range: {
+              sheetId,
+              startRowIndex: 1,
+              endRowIndex: 2,
+              startColumnIndex: 0,
+              endColumnIndex: HEADERS.length,
+            },
+            shiftDimension: "ROWS",
           },
         },
       ],

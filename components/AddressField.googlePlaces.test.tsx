@@ -149,6 +149,30 @@ describe("AddressField with Google Places configured", () => {
     expect(screen.queryByText("123 Main St, Springfield, IL")).not.toBeInTheDocument();
   });
 
+  it("does not reopen the suggestions list after selecting one, even once the debounce for the now-filled-in value would fire", async () => {
+    fetchAutocompleteSuggestionsMock.mockResolvedValue({
+      suggestions: [makeSuggestion("place-1", "123 Main St, Springfield, IL", "123 Main St, Springfield, IL 62704")],
+    });
+    const user = userEvent.setup();
+    render(<ControlledAddressField />);
+
+    await user.type(screen.getByPlaceholderText(/street address/i), "123 Main");
+    const option = await screen.findByText("123 Main St, Springfield, IL");
+    await user.click(option);
+
+    await waitFor(() =>
+      expect(screen.getByPlaceholderText(/street address/i)).toHaveValue(
+        "123 Main St, Springfield, IL 62704"
+      )
+    );
+    expect(fetchAutocompleteSuggestionsMock).toHaveBeenCalledTimes(1);
+
+    await new Promise((resolve) => setTimeout(resolve, 350));
+
+    expect(fetchAutocompleteSuggestionsMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+  });
+
   it("generates a fresh session token for the next session after a selection, instead of reusing the spent one", async () => {
     fetchAutocompleteSuggestionsMock.mockResolvedValue({
       suggestions: [makeSuggestion("place-1", "123 Main St, Springfield, IL", "123 Main St, Springfield, IL 62704")],

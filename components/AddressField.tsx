@@ -61,9 +61,18 @@ export default function AddressField({ value, onChange, required, id, invalid }:
   const containerRef = useRef<HTMLDivElement>(null);
   const sessionTokenRef = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const requestIdRef = useRef(0);
+  // Selecting a suggestion calls onChange with its formatted address, which
+  // changes `value` and would otherwise re-trigger this same effect below —
+  // fetching suggestions for (and reopening the list under) the address the
+  // user just picked, so a stray click could re-select a different one.
+  const justSelectedRef = useRef(false);
 
   useEffect(() => {
     if (!GOOGLE_PLACES_API_KEY) return;
+    if (justSelectedRef.current) {
+      justSelectedRef.current = false;
+      return;
+    }
     if (!value.trim()) {
       setSuggestions([]);
       return;
@@ -120,7 +129,10 @@ export default function AddressField({ value, onChange, required, id, invalid }:
   async function selectSuggestion(suggestion: Suggestion) {
     const place = suggestion.placePrediction.toPlace();
     await place.fetchFields({ fields: ["formattedAddress"] });
-    if (place.formattedAddress) onChange(place.formattedAddress);
+    if (place.formattedAddress) {
+      justSelectedRef.current = true;
+      onChange(place.formattedAddress);
+    }
     setSuggestions([]);
     setOpen(false);
     // The session just spent on fetchFields is no longer valid — the next
