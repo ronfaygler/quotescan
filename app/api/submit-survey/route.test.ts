@@ -4,6 +4,8 @@ import { TERMS_VERSION } from "@/lib/terms-of-service";
 
 const sendMock = vi.fn();
 const recordLeadMock = vi.fn();
+const verifyTurnstileMock = vi.fn();
+const checkSubmitRateLimitMock = vi.fn();
 
 vi.mock("resend", () => ({
   Resend: vi.fn().mockImplementation(function Resend(this: {
@@ -17,8 +19,17 @@ vi.mock("@/lib/google-sheets", () => ({
   recordLead: recordLeadMock,
 }));
 
-const validPayload: SurveyPayload = {
+vi.mock("@/lib/turnstile", () => ({
+  verifyTurnstileToken: verifyTurnstileMock,
+}));
+
+vi.mock("@/lib/submit-rate-limit", () => ({
+  checkSubmitRateLimit: checkSubmitRateLimitMock,
+}));
+
+const validPayload: SurveyPayload & { turnstileToken: string } = {
   businessId: "test-business",
+  turnstileToken: "valid-token",
   primaryDriver: {
     firstName: "Jane",
     lastName: "Doe",
@@ -60,8 +71,13 @@ describe("POST /api/submit-survey", () => {
     sendMock.mockResolvedValue({ data: { id: "email_123" }, error: null });
     recordLeadMock.mockReset();
     recordLeadMock.mockResolvedValue(undefined);
+    verifyTurnstileMock.mockReset();
+    verifyTurnstileMock.mockResolvedValue(true);
+    checkSubmitRateLimitMock.mockReset();
+    checkSubmitRateLimitMock.mockResolvedValue(true);
     process.env.RESEND_API_KEY = "test-api-key";
     process.env.LEAD_DESTINATION_EMAIL = "dest@example.com";
+    process.env.TURNSTILE_SECRET_KEY = "test-turnstile-secret";
     delete process.env.RESEND_FROM_EMAIL;
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -69,6 +85,22 @@ describe("POST /api/submit-survey", () => {
   afterEach(() => {
     process.env = { ...originalEnv };
     vi.restoreAllMocks();
+  });
+
+  it("returns 400 for a malformed JSON body instead of throwing", async () => {
+    const { POST } = await import("./route");
+    const badRequest = new Request("http://localhost/api/submit-survey", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{not valid json",
+    });
+
+    const res = await POST(badRequest);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json).toEqual({ error: "Invalid submission" });
+    expect(sendMock).not.toHaveBeenCalled();
   });
 
   it("returns 400 for a payload missing required fields", async () => {
@@ -131,6 +163,81 @@ describe("POST /api/submit-survey", () => {
     expect(sendMock).not.toHaveBeenCalled();
   });
 
+  it("returns 429 and sends nothing when the submitter is rate limited", async () => {
+    checkSubmitRateLimitMock.mockResolvedValue(false);
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(429);
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(recordLeadMock).not.toHaveBeenCalled();
+    expect(verifyTurnstileMock).not.toHaveBeenCalled();
+  });
+
+  it("rate limits by the cf-connecting-ip header when present", async () => {
+    const { POST } = await import("./route");
+    const request = new Request("http://localhost/api/submit-survey", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "cf-connecting-ip": "203.0.113.5",
+      },
+      body: JSON.stringify(validPayload),
+    });
+
+    await POST(request);
+
+    expect(checkSubmitRateLimitMock).toHaveBeenCalledWith("203.0.113.5");
+  });
+
+  it("returns 400 when turnstileToken is missing, before calling Resend", async () => {
+    const { POST } = await import("./route");
+    const { turnstileToken, ...rest } = validPayload;
+
+    const res = await POST(makeRequest(rest));
+
+    expect(res.status).toBe(400);
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(verifyTurnstileMock).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 when Turnstile verification fails, before calling Resend", async () => {
+    verifyTurnstileMock.mockResolvedValue(false);
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json).toEqual({ error: "Verification failed" });
+    expect(sendMock).not.toHaveBeenCalled();
+    expect(recordLeadMock).not.toHaveBeenCalled();
+  });
+
+  it("verifies the Turnstile token and proceeds when it's valid", async () => {
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(200);
+    expect(verifyTurnstileMock).toHaveBeenCalledWith(
+      "valid-token",
+      "test-turnstile-secret"
+    );
+    expect(sendMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns 500 when TURNSTILE_SECRET_KEY is missing", async () => {
+    delete process.env.TURNSTILE_SECRET_KEY;
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(500);
+    expect(sendMock).not.toHaveBeenCalled();
+  });
+
   it("returns 500 when RESEND_API_KEY is missing", async () => {
     delete process.env.RESEND_API_KEY;
     const { POST } = await import("./route");
@@ -165,6 +272,20 @@ describe("POST /api/submit-survey", () => {
     expect(call.to).toBe("dest@example.com");
     expect(call.subject).toBe("New lead: Jane Doe (Test Business)");
     expect(call.text).toContain("New lead referred by: Test Business");
+  });
+
+  it("strips CR/LF from an unknown businessId before building the email subject", async () => {
+    const { POST } = await import("./route");
+
+    await POST(
+      makeRequest({
+        ...validPayload,
+        businessId: "evil\r\nBcc: attacker@evil.com",
+      })
+    );
+
+    const call = sendMock.mock.calls[0][0];
+    expect(call.subject).not.toMatch(/[\r\n]/);
   });
 
   it("falls back to the raw businessId in the subject when the business is unknown", async () => {
@@ -225,7 +346,18 @@ describe("POST /api/submit-survey", () => {
       phone: "(555) 123-4567",
       email: "jane@example.com",
       company: "Test Business",
+      referralFriendName: "",
     });
+  });
+
+  it("passes the referring friend's name through to the Google Sheet record", async () => {
+    const { POST } = await import("./route");
+
+    await POST(makeRequest({ ...validPayload, referralFriendName: "John Smith" }));
+
+    expect(recordLeadMock).toHaveBeenCalledWith(
+      expect.objectContaining({ referralFriendName: "John Smith" })
+    );
   });
 
   it("falls back to the raw businessId as the company when the business is unknown", async () => {
@@ -273,5 +405,24 @@ describe("POST /api/submit-survey", () => {
       "Failed to record lead in Google Sheet:",
       expect.stringContaining("The caller does not have permission")
     );
+  });
+
+  it("redacts PII echoed back in the Google API's error response before logging", async () => {
+    const sheetError = Object.assign(new Error(""), {
+      response: {
+        data: { error: { message: "Invalid row for jane@example.com" } },
+      },
+    });
+    recordLeadMock.mockRejectedValue(sheetError);
+    const { POST } = await import("./route");
+
+    const res = await POST(makeRequest(validPayload));
+
+    expect(res.status).toBe(200);
+    const loggedArg = (console.error as ReturnType<typeof vi.fn>).mock.calls.find(
+      (call) => call[0] === "Failed to record lead in Google Sheet:"
+    )?.[1] as string;
+    expect(loggedArg).not.toContain("jane@example.com");
+    expect(loggedArg).toContain("[REDACTED]");
   });
 });

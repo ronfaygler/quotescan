@@ -164,6 +164,19 @@ describe("recordLead", () => {
     }
   });
 
+  it("puts the referring friend's name in the Notes column when the lead was referred by a friend", async () => {
+    getSpreadsheetMock.mockResolvedValue({
+      data: { sheets: [{ properties: { title: "All Leads", sheetId: 100 } }] },
+    });
+    const { recordLead } = await import("./google-sheets");
+
+    await recordLead({ ...lead, referralFriendName: "John Smith" });
+
+    for (const call of valuesAppendMock.mock.calls) {
+      expect(call[0].requestBody.values[0][7]).toBe(`Friend's name: "John Smith"`);
+    }
+  });
+
   it("sanitizes company names that contain characters Sheets tab titles disallow", async () => {
     getSpreadsheetMock.mockResolvedValue({
       data: { sheets: [{ properties: { title: "All Leads", sheetId: 100 } }] },

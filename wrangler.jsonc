@@ -11,7 +11,8 @@
     { "pattern": "www.maibinsuranceservices.com", "custom_domain": true }
   ],
   "vars": {
-    "GOOGLE_SERVICE_ACCOUNT_EMAIL": "new-leads@quotescan-509210.iam.gserviceaccount.com"
+    "GOOGLE_SERVICE_ACCOUNT_EMAIL": "new-leads@quotescan-509210.iam.gserviceaccount.com",
+    "NEXT_PUBLIC_TURNSTILE_SITE_KEY": "0x4AAAAAAGlZPxeiJRnQOakF"
   },
   "d1_databases": [
     {

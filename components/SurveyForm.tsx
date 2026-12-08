@@ -7,6 +7,7 @@ import InfoModal, { type InfoModalHandle } from "./InfoModal";
 import LeaveFormDialog from "./LeaveFormDialog";
 import MakeCombobox from "./MakeCombobox";
 import SurveyDraftDialog from "./SurveyDraftDialog";
+import TurnstileWidget from "./TurnstileWidget";
 import { decodeVin } from "@/lib/decode-vin";
 import { clearDraft, loadDraft, saveDraft } from "@/lib/survey-draft";
 import {
@@ -143,6 +144,8 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
     phone: "",
   });
   const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [referredByFriend, setReferredByFriend] = useState(false);
   const [friendFullName, setFriendFullName] = useState("");
   const termsModalRef = useRef<InfoModalHandle>(null);
@@ -332,7 +335,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
   async function handleSubmit() {
     setSubmitting(true);
     setError(null);
-    const payload: SurveyPayload = {
+    const payload: SurveyPayload & { turnstileToken: string } = {
       businessId,
       primaryDriver,
       acceptedTerms,
@@ -340,6 +343,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
       drivers,
       vehicles,
       referralFriendName: referredByFriend ? friendFullName : "",
+      turnstileToken,
     };
     try {
       const res = await fetch("/api/submit-survey", {
@@ -882,6 +886,10 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
         </div>
       )}
 
+      {step === 3 && turnstileSiteKey && (
+        <TurnstileWidget onVerify={setTurnstileToken} />
+      )}
+
       {invalidMessage && (
         <p className="mt-4 text-sm text-red-600">{invalidMessage}</p>
       )}
@@ -913,7 +921,7 @@ export default function SurveyForm({ businessId }: { businessId: string }) {
           <button
             type="submit"
             onClick={resetInvalidTracking}
-            disabled={submitting}
+            disabled={submitting || (!!turnstileSiteKey && !turnstileToken)}
             className="rounded-md bg-indigo-600 px-6 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
           >
             {submitting ? "Submitting..." : "Submit"}

@@ -41,6 +41,17 @@ vi.mock("./AddressField", () => ({
 
 const decodeVinMock = vi.mocked(decodeVin);
 
+const turnstileOnVerifyRef = vi.hoisted(() => ({
+  current: null as ((token: string) => void) | null,
+}));
+
+vi.mock("./TurnstileWidget", () => ({
+  default: ({ onVerify }: { onVerify: (token: string) => void }) => {
+    turnstileOnVerifyRef.current = onVerify;
+    return <div data-testid="turnstile-widget" />;
+  },
+}));
+
 // Step 1 is now just contact info + consent; address moved to step 2.
 async function fillStep1(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("First name"), "Jane");
@@ -102,7 +113,9 @@ describe("SurveyForm", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     localStorage.clear();
+    turnstileOnVerifyRef.current = null;
   });
 
   it("renders step 1 fields on initial render, with no address field", () => {
@@ -941,6 +954,74 @@ describe("SurveyForm", () => {
     expect(body.vehicles[0].vin).toBe("1HGCM82633A004352");
     expect(body.acceptedTerms).toBe(true);
     expect(body.termsVersion).toBe(TERMS_VERSION);
+  });
+
+  it("does not require a Turnstile token when no site key is configured", async () => {
+    const user = userEvent.setup();
+    render(<SurveyForm businessId="test-business" />);
+    await goToStep3(user);
+    await fillVehicle(user);
+
+    expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
+  });
+
+  describe("with Turnstile configured", () => {
+    beforeEach(() => {
+      vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "test-site-key");
+    });
+
+    it("disables Submit until the Turnstile widget reports a token", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep3(user);
+      await fillVehicle(user);
+
+      expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+
+      turnstileOnVerifyRef.current!("solved-token");
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled()
+      );
+    });
+
+    it("includes the Turnstile token in the submitted payload", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep3(user);
+      await fillVehicle(user);
+      turnstileOnVerifyRef.current!("solved-token");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled()
+      );
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await waitFor(() =>
+        expect(screen.getByText("Thank you!")).toBeInTheDocument()
+      );
+      const body = JSON.parse(
+        (fetch as ReturnType<typeof vi.fn>).mock.calls[0][1].body
+      );
+      expect(body.turnstileToken).toBe("solved-token");
+    });
+
+    it("disables Submit again once the challenge expires", async () => {
+      const user = userEvent.setup();
+      render(<SurveyForm businessId="test-business" />);
+      await goToStep3(user);
+      await fillVehicle(user);
+      turnstileOnVerifyRef.current!("solved-token");
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled()
+      );
+
+      turnstileOnVerifyRef.current!("");
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled()
+      );
+    });
   });
 
   it("shows the server's specific error message when submission fails", async () => {

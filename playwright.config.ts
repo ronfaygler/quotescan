@@ -21,6 +21,12 @@ export default defineConfig({
       // Force AddressField's plain-text fallback so E2E doesn't depend on
       // the live Google Places API, overriding any key set in .env.
       NEXT_PUBLIC_GOOGLE_PLACES_API_KEY: "",
+      // Cloudflare's documented "always passes" Turnstile test keys, so the
+      // widget auto-solves and the server's siteverify call succeeds,
+      // overriding any real site/secret key set in .env.
+      // https://developers.cloudflare.com/turnstile/troubleshooting/testing/
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+      TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
     },
     timeout: 30_000,
   },

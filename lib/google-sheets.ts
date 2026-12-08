@@ -5,6 +5,7 @@ export interface LeadRow {
   phone: string;
   email: string;
   company: string;
+  referralFriendName?: string;
 }
 
 export const ALL_LEADS_TAB = "All Leads";
@@ -318,7 +319,7 @@ export async function recordLead(lead: LeadRow): Promise<void> {
     lead.email,
     lead.company,
     STATUS_OPTIONS[0],
-    "",
+    lead.referralFriendName ? `Friend's name: "${lead.referralFriendName}"` : "",
   ];
 
   await Promise.all([

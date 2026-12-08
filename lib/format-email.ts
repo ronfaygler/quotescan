@@ -1,5 +1,12 @@
 import type { SurveyPayload } from "./survey-types";
 
+// Email headers (e.g. the subject line) end at the first CR/LF, so any
+// user-controlled value placed in one must have line breaks stripped —
+// otherwise a crafted name could inject extra headers (e.g. "Bcc: ...").
+export function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n]+/g, " ");
+}
+
 export function formatSurveyEmail(payload: SurveyPayload, businessName: string): string {
   const { primaryDriver, drivers, vehicles, referralFriendName } = payload;
   const lines: string[] = [];
